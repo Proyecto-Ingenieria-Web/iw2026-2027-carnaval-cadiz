@@ -22,3 +22,17 @@
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# Compilación y dependencias
+target/
+out/
+node_modules/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# Vaadin generado en desarrollo
+src/main/frontend/generated/
+vite.generated.ts

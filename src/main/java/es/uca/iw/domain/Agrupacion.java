@@ -1,0 +1,116 @@
+package es.uca.iw.domain;
+
+import jakarta.persistence.*;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+@Entity
+@Table(name = "agrupaciones", uniqueConstraints = {
+        @UniqueConstraint(columnNames = {"edicion_id", "categoria", "modalidad", "nombre"})
+})
+public class Agrupacion {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @NotBlank
+    @Column(nullable = false, length = 150)
+    private String nombre;
+
+    @NotBlank
+    @Column(nullable = false, length = 100)
+    private String localidad;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Categoria categoria;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Modalidad modalidad;
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private EstadoInscripcion estado = EstadoInscripcion.BORRADOR;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "edicion_id", nullable = false)
+    private Edicion edicion;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pena_id")
+    private Pena pena; // Opcional (RN-04)
+
+    @OneToMany(mappedBy = "agrupacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Participante> participantes = new ArrayList<>();
+
+    public Agrupacion() {
+    }
+
+    public Agrupacion(String nombre, String localidad, Categoria categoria, Modalidad modalidad, Edicion edicion) {
+        this.nombre = nombre;
+        this.localidad = localidad;
+        this.categoria = categoria;
+        this.modalidad = modalidad;
+        this.edicion = edicion;
+    }
+
+    public void addParticipante(Participante participante) {
+        participantes.add(participante);
+        participante.setAgrupacion(this);
+    }
+
+    public void removeParticipante(Participante participante) {
+        participantes.remove(participante);
+        participante.setAgrupacion(null);
+    }
+
+    public long contarComponentesEnEscena() {
+        return participantes.stream()
+                .filter(p -> p.getRol().isCuentaEnEscena())
+                .count();
+    }
+
+    public boolean cumpleLimitesModalidad() {
+        if (modalidad == null) return false;
+        long total = contarComponentesEnEscena();
+        return total >= modalidad.getMinComponentes() && total <= modalidad.getMaxComponentes();
+    }
+
+    public Long getId() { return id; }
+    public String getNombre() { return nombre; }
+    public void setNombre(String nombre) { this.nombre = nombre; }
+    public String getLocalidad() { return localidad; }
+    public void setLocalidad(String localidad) { this.localidad = localidad; }
+    public Categoria getCategoria() { return categoria; }
+    public void setCategoria(Categoria categoria) { this.categoria = categoria; }
+    public Modalidad getModalidad() { return modalidad; }
+    public void setModalidad(Modalidad modalidad) { this.modalidad = modalidad; }
+    public EstadoInscripcion getEstado() { return estado; }
+    public void setEstado(EstadoInscripcion estado) { this.estado = estado; }
+    public Edicion getEdicion() { return edicion; }
+    public void setEdicion(Edicion edicion) { this.edicion = edicion; }
+    public Pena getPena() { return pena; }
+    public void setPena(Pena pena) { this.pena = pena; }
+    public List<Participante> getParticipantes() { return participantes; }
+    public void setParticipantes(List<Participante> participantes) { this.participantes = participantes; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof Agrupacion that)) return false;
+        return id != null && Objects.equals(id, that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+}

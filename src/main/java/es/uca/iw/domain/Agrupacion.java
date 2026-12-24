@@ -40,13 +40,13 @@ public class Agrupacion {
     @Column(nullable = false, length = 30)
     private EstadoInscripcion estado = EstadoInscripcion.BORRADOR;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
     @JoinColumn(name = "edicion_id", nullable = false)
     private Edicion edicion;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "pena_id")
-    private Pena pena; // Opcional (RN-04)
+    private Pena pena;
 
     @OneToMany(mappedBy = "agrupacion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Participante> participantes = new ArrayList<>();

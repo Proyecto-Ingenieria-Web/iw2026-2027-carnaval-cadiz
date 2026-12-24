@@ -15,9 +15,11 @@ import com.vaadin.flow.router.Route;
 import es.uca.iw.domain.*;
 import es.uca.iw.service.AgrupacionService;
 import es.uca.iw.service.EdicionService;
+import jakarta.annotation.security.RolesAllowed;
 
 @Route(value = "agrupaciones", layout = MainLayout.class)
 @PageTitle("Inscripción de Agrupaciones | COAC")
+@RolesAllowed({"REPRESENTANTE", "SECRETARIA"})
 public class AgrupacionesView extends VerticalLayout {
 
     private final AgrupacionService agrupacionService;

@@ -48,6 +48,8 @@ public class Agrupacion {
     @JoinColumn(name = "pena_id")
     private Pena pena;
 
+    private Integer ordenActuacion;
+
     @OneToMany(mappedBy = "agrupacion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Participante> participantes = new ArrayList<>();
 
@@ -99,6 +101,8 @@ public class Agrupacion {
     public void setEdicion(Edicion edicion) { this.edicion = edicion; }
     public Pena getPena() { return pena; }
     public void setPena(Pena pena) { this.pena = pena; }
+    public Integer getOrdenActuacion() { return ordenActuacion; }
+    public void setOrdenActuacion(Integer ordenActuacion) { this.ordenActuacion = ordenActuacion; }
     public List<Participante> getParticipantes() { return participantes; }
     public void setParticipantes(List<Participante> participantes) { this.participantes = participantes; }
 

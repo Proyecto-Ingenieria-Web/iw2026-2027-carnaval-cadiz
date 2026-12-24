@@ -18,9 +18,11 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import es.uca.iw.domain.*;
 import es.uca.iw.service.EdicionService;
+import jakarta.annotation.security.RolesAllowed;
 
 @Route(value = "", layout = MainLayout.class)
 @PageTitle("Ediciones y Fases | COAC")
+@RolesAllowed("SECRETARIA")
 public class EdicionesView extends VerticalLayout {
 
     private final EdicionService edicionService;

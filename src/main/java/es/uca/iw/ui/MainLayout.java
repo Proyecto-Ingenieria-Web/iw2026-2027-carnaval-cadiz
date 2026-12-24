@@ -61,6 +61,7 @@ public class MainLayout extends AppLayout {
             nav.addItem(new SideNavItem("Ediciones y Fases", EdicionesView.class, VaadinIcon.CALENDAR.create()));
             nav.addItem(new SideNavItem("Revisión Inscripciones", RevisionInscripcionesView.class, VaadinIcon.CHECK_SQUARE.create()));
             nav.addItem(new SideNavItem("Sorteo de Actuación", SorteoView.class, VaadinIcon.RANDOM.create()));
+            nav.addItem(new SideNavItem("Sesiones", SesionesView.class, VaadinIcon.CLOCK.create()));
         }
         if (authenticationContext.hasRole("REPRESENTANTE") || authenticationContext.hasRole("SECRETARIA")) {
             nav.addItem(new SideNavItem("Inscripción Agrupaciones", AgrupacionesView.class, VaadinIcon.GROUP.create()));

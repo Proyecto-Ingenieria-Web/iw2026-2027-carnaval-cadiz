@@ -11,12 +11,12 @@ import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.sidenav.SideNavItem;
+import com.vaadin.flow.server.auth.AnonymousAllowed;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import com.vaadin.flow.theme.lumo.LumoUtility;
-import jakarta.annotation.security.PermitAll;
 import org.springframework.security.core.userdetails.UserDetails;
 
-@PermitAll
+@AnonymousAllowed
 public class MainLayout extends AppLayout {
 
     private final AuthenticationContext authenticationContext;
@@ -34,20 +34,29 @@ public class MainLayout extends AppLayout {
         header.setWidthFull();
         header.addClassNames(LumoUtility.Padding.Vertical.NONE, LumoUtility.Padding.Horizontal.MEDIUM);
 
-        // Mostrar usuario conectado y botón de Cerrar sesión
-        authenticationContext.getAuthenticatedUser(UserDetails.class).ifPresent(user -> {
-            Span usuarioLabel = new Span("Hola, " + user.getUsername());
-            usuarioLabel.addClassNames(LumoUtility.FontSize.SMALL, LumoUtility.TextColor.SECONDARY);
+        // Si hay sesión iniciada mostramos usuario y logout; si no, botón de acceso
+        if (authenticationContext.isAuthenticated()) {
+            authenticationContext.getAuthenticatedUser(UserDetails.class).ifPresent(user -> {
+                Span usuarioLabel = new Span("Hola, " + user.getUsername());
+                usuarioLabel.addClassNames(LumoUtility.FontSize.SMALL, LumoUtility.TextColor.SECONDARY);
 
-            Button logout = new Button("Cerrar sesión", VaadinIcon.SIGN_OUT.create(),
-                    e -> authenticationContext.logout());
-            logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+                Button logout = new Button("Cerrar sesión", VaadinIcon.SIGN_OUT.create(),
+                        e -> authenticationContext.logout());
+                logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
 
-            header.add(usuarioLabel, logout);
-        });
+                header.add(usuarioLabel, logout);
+            });
+        } else {
+            Button login = new Button("Iniciar sesión", VaadinIcon.SIGN_IN.create(),
+                    e -> getUI().ifPresent(ui -> ui.navigate("login")));
+            login.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
+            header.add(login);
+        }
 
-        // Menú lateral filtrado según el rol del usuario
+        // Menú lateral
         SideNav nav = new SideNav();
+        nav.addItem(new SideNavItem("Portal Público", PortalPublicoView.class, VaadinIcon.GLOBE.create()));
+
         if (authenticationContext.hasRole("SECRETARIA")) {
             nav.addItem(new SideNavItem("Ediciones y Fases", EdicionesView.class, VaadinIcon.CALENDAR.create()));
             nav.addItem(new SideNavItem("Revisión Inscripciones", RevisionInscripcionesView.class, VaadinIcon.CHECK_SQUARE.create()));

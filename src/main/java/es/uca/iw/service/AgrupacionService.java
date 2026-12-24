@@ -139,4 +139,11 @@ public class AgrupacionService {
         agrupacion.setEstado(EstadoInscripcion.BORRADOR);
         return agrupacionRepository.save(agrupacion);
     }
+
+    @Transactional(readOnly = true)
+    public List<Agrupacion> listarAdmitidasPorEdicion(Edicion edicion) {
+        return agrupacionRepository.findByEdicionOrderByNombreAsc(edicion).stream()
+                .filter(a -> a.getEstado() == EstadoInscripcion.ADMITIDA)
+                .toList();
+    }
 }

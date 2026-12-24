@@ -104,4 +104,39 @@ public class AgrupacionService {
                 .filter(p -> p.getRol().isCuentaEnEscena())
                 .count();
     }
+    @Transactional(readOnly = true)
+    public List<Agrupacion> listarPendientesDeRevision(Edicion edicion) {
+        return agrupacionRepository.findByEdicionOrderByNombreAsc(edicion).stream()
+                .filter(a -> a.getEstado() == EstadoInscripcion.PENDIENTE_REVISION)
+                .toList();
+    }
+
+    @Transactional
+    public Agrupacion admitirAgrupacion(Long agrupacionId) {
+        Agrupacion agrupacion = agrupacionRepository.findById(agrupacionId)
+                .orElseThrow(() -> new IllegalArgumentException("Agrupación no encontrada"));
+
+        if (agrupacion.getEstado() != EstadoInscripcion.PENDIENTE_REVISION) {
+            throw new IllegalStateException("Solo se pueden admitir agrupaciones pendientes de revisión.");
+        }
+        if (!agrupacion.cumpleLimitesModalidad()) {
+            throw new IllegalStateException("La agrupación no cumple los límites de componentes de su modalidad (RN-06).");
+        }
+
+        agrupacion.setEstado(EstadoInscripcion.ADMITIDA);
+        return agrupacionRepository.save(agrupacion);
+    }
+
+    @Transactional
+    public Agrupacion rechazarAgrupacion(Long agrupacionId) {
+        Agrupacion agrupacion = agrupacionRepository.findById(agrupacionId)
+                .orElseThrow(() -> new IllegalArgumentException("Agrupación no encontrada"));
+
+        if (agrupacion.getEstado() != EstadoInscripcion.PENDIENTE_REVISION) {
+            throw new IllegalStateException("Solo se pueden rechazar agrupaciones pendientes de revisión.");
+        }
+
+        agrupacion.setEstado(EstadoInscripcion.BORRADOR);
+        return agrupacionRepository.save(agrupacion);
+    }
 }

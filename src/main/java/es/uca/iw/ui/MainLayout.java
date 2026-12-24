@@ -50,6 +50,7 @@ public class MainLayout extends AppLayout {
         SideNav nav = new SideNav();
         if (authenticationContext.hasRole("SECRETARIA")) {
             nav.addItem(new SideNavItem("Ediciones y Fases", EdicionesView.class, VaadinIcon.CALENDAR.create()));
+            nav.addItem(new SideNavItem("Revisión Inscripciones", RevisionInscripcionesView.class, VaadinIcon.CHECK_SQUARE.create()));
         }
         if (authenticationContext.hasRole("REPRESENTANTE") || authenticationContext.hasRole("SECRETARIA")) {
             nav.addItem(new SideNavItem("Inscripción Agrupaciones", AgrupacionesView.class, VaadinIcon.GROUP.create()));

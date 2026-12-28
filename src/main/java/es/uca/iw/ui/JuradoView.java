@@ -22,6 +22,7 @@ import es.uca.iw.service.AgrupacionService;
 import es.uca.iw.service.EdicionService;
 import es.uca.iw.service.PuntuacionService;
 import jakarta.annotation.security.RolesAllowed;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.List;
@@ -158,6 +159,11 @@ public class JuradoView extends VerticalLayout {
                 dialog.close();
                 Notification.show("Puntuación guardada (" + String.format("%.2f pts", p.getTotal()) + ")")
                         .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (OptimisticLockingFailureException ex) {
+                refrescarGrid();
+                dialog.close();
+                Notification.show("Esta puntuación ha sido modificada por otro usuario. Recarga e inténtalo de nuevo.")
+                        .addThemeVariants(NotificationVariant.LUMO_ERROR);
             } catch (IllegalArgumentException ex) {
                 Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
             }

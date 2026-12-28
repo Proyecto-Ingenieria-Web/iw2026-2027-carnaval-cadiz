@@ -10,6 +10,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.NumberField;
@@ -70,6 +71,7 @@ public class JuradoView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(Edicion::getNombre);
+        selectorEdicion.setPlaceholder("Selecciona edición");
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
         }
@@ -78,17 +80,22 @@ public class JuradoView extends VerticalLayout {
         selectorCategoria.setValue(Categoria.ADULTOS);
 
         selectorModalidad.setItemLabelGenerator(Modalidad::getEtiqueta);
+        selectorModalidad.setPlaceholder("Todas");
         selectorModalidad.setClearButtonVisible(true);
 
         selectorFase.setItemLabelGenerator(Fase::getNombre);
+        selectorFase.setPlaceholder("Selecciona fase");
 
         selectorEdicion.addValueChangeListener(e -> { cargarFases(); refrescarGrid(); });
         selectorCategoria.addValueChangeListener(e -> { cargarFases(); refrescarGrid(); });
         selectorModalidad.addValueChangeListener(e -> refrescarGrid());
         selectorFase.addValueChangeListener(e -> refrescarGrid());
 
-        HorizontalLayout barra = new HorizontalLayout(selectorEdicion, selectorCategoria, selectorModalidad, selectorFase);
-        barra.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout barra = new FlexLayout(selectorEdicion, selectorCategoria, selectorModalidad, selectorFase);
+        barra.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        barra.getStyle().set("gap", "var(--lumo-space-m)");
+        barra.setAlignItems(Alignment.BASELINE);
+        barra.setWidthFull();
         add(barra);
     }
 
@@ -106,23 +113,28 @@ public class JuradoView extends VerticalLayout {
     }
 
     private void configurarGrid() {
+        grid.setAriaLabel("Lista de agrupaciones para puntuar");
+        grid.setEmptyStateText("No hay agrupaciones admitidas para los filtros seleccionados.");
+
         grid.addColumn(a -> a.getOrdenActuacion() != null ? a.getOrdenActuacion() : "—")
                 .setHeader("Orden").setWidth("80px").setFlexGrow(0);
-        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación");
-        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad");
+        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
+        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
         grid.addColumn(a -> {
             Fase fase = selectorFase.getValue();
             if (fase == null) return "—";
             return puntuacionService.buscarPorAgrupacionFaseYJurado(a, fase, juradoUsername)
                     .map(p -> String.format("%.2f pts", p.getTotal()))
                     .orElse("Sin puntuar");
-        }).setHeader("Mi puntuación");
+        }).setHeader("Mi puntuación").setAutoWidth(true);
 
         grid.addComponentColumn(agrupacion -> {
             Button puntuar = new Button("Puntuar", VaadinIcon.EDIT.create(), e -> abrirDialogoPuntuacion(agrupacion));
             puntuar.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
+            puntuar.setAriaLabel("Puntuar agrupación " + agrupacion.getNombre());
+            puntuar.setTooltipText("Abrir formulario de puntuación");
             return puntuar;
-        }).setHeader("Acción");
+        }).setHeader("Acción").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void abrirDialogoPuntuacion(Agrupacion agrupacion) {
@@ -146,6 +158,7 @@ public class JuradoView extends VerticalLayout {
 
         TextArea obs = new TextArea("Observaciones (opcional)");
         obs.setWidthFull();
+        obs.setPlaceholder("Añade notas internas sobre la actuación...");
         obs.setValue(existente.map(Puntuacion::getObservaciones).orElse(""));
 
         Button guardar = new Button("Guardar puntuación", e -> {
@@ -170,10 +183,18 @@ public class JuradoView extends VerticalLayout {
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
+        Button cancelar = new Button("Cancelar", e -> dialog.close());
+        cancelar.setTooltipText("Cerrar sin guardar cambios");
+
         HorizontalLayout fila1 = new HorizontalLayout(fPres, fPaso);
+        fila1.setWidthFull();
         HorizontalLayout fila2 = new HorizontalLayout(fCupl, fPopu);
-        dialog.add(new VerticalLayout(fila1, fila2, fTipo, obs));
-        dialog.getFooter().add(new Button("Cancelar", e -> dialog.close()), guardar);
+        fila2.setWidthFull();
+
+        VerticalLayout contenido = new VerticalLayout(fila1, fila2, fTipo, obs);
+        contenido.setPadding(false);
+        dialog.add(contenido);
+        dialog.getFooter().add(cancelar, guardar);
         dialog.open();
     }
 
@@ -183,6 +204,8 @@ public class JuradoView extends VerticalLayout {
         field.setMax(100);
         field.setStep(0.5);
         field.setValue(inicial);
+        field.setRequiredIndicatorVisible(true);
+        field.setErrorMessage("Introduce un valor entre 0 y 100");
         field.setWidthFull();
         return field;
     }

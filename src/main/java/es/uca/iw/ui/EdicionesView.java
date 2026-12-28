@@ -10,7 +10,7 @@ import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -20,7 +20,7 @@ import es.uca.iw.domain.*;
 import es.uca.iw.service.EdicionService;
 import jakarta.annotation.security.RolesAllowed;
 
-@Route(value = "", layout = MainLayout.class)
+@Route(value = "ediciones", layout = MainLayout.class)
 @PageTitle("Ediciones y Fases | COAC")
 @RolesAllowed("SECRETARIA")
 public class EdicionesView extends VerticalLayout {
@@ -48,16 +48,26 @@ public class EdicionesView extends VerticalLayout {
         refrescarEdiciones();
     }
 
-    private HorizontalLayout crearFormularioEdicion() {
+    private FlexLayout crearFormularioEdicion() {
         IntegerField anio = new IntegerField("Año");
         anio.setValue(2027);
+        anio.setRequiredIndicatorVisible(true);
+        anio.setErrorMessage("El año es obligatorio");
+
         TextField nombre = new TextField("Nombre");
         nombre.setPlaceholder("Ej: COAC 2027");
+        nombre.setRequiredIndicatorVisible(true);
+        nombre.setErrorMessage("El nombre es obligatorio");
+
         ComboBox<EstadoEdicion> estado = new ComboBox<>("Estado", EstadoEdicion.values());
         estado.setItemLabelGenerator(EstadoEdicion::getEtiqueta);
         estado.setValue(EstadoEdicion.INSCRIPCION_ABIERTA);
+        estado.setRequiredIndicatorVisible(true);
+
         DatePicker inicio = new DatePicker("Inicio inscripción");
+        inicio.setPlaceholder("dd/mm/aaaa");
         DatePicker fin = new DatePicker("Fin inscripción");
+        fin.setPlaceholder("dd/mm/aaaa");
 
         Button guardar = new Button("Crear Edición", e -> {
             if (anio.getValue() == null || nombre.isEmpty()) {
@@ -69,28 +79,37 @@ public class EdicionesView extends VerticalLayout {
             ed.setFechaInicioInscripcion(inicio.getValue());
             ed.setFechaFinInscripcion(fin.getValue());
             edicionService.guardarEdicion(ed);
+            nombre.clear();
             refrescarEdiciones();
             Notification.show("Edición guardada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        HorizontalLayout form = new HorizontalLayout(anio, nombre, estado, inicio, fin, guardar);
-        form.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout form = new FlexLayout(anio, nombre, estado, inicio, fin, guardar);
+        form.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        form.getStyle().set("gap", "var(--lumo-space-m)");
+        form.setAlignItems(Alignment.BASELINE);
+        form.setWidthFull();
         return form;
     }
 
     private void configurarGridEdiciones() {
+        gridEdiciones.setAriaLabel("Lista de ediciones del concurso");
+        gridEdiciones.setEmptyStateText("No hay ediciones creadas todavía.");
+
         gridEdiciones.addColumn(Edicion::getAnio).setHeader("Año").setAutoWidth(true);
-        gridEdiciones.addColumn(Edicion::getNombre).setHeader("Edición");
-        gridEdiciones.addColumn(e -> e.getEstado().getEtiqueta()).setHeader("Estado");
+        gridEdiciones.addColumn(Edicion::getNombre).setHeader("Edición").setAutoWidth(true);
+        gridEdiciones.addColumn(e -> e.getEstado().getEtiqueta()).setHeader("Estado").setAutoWidth(true);
         gridEdiciones.addComponentColumn(ed -> {
             Button btnEstandar = new Button("Generar fases estándar", e -> {
                 edicionService.crearFasesEstandar(ed.getId());
                 refrescarFases();
-                Notification.show("Fases estándar generadas");
+                Notification.show("Fases estándar generadas").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
             });
+            btnEstandar.setAriaLabel("Generar fases estándar para " + ed.getNombre());
+            btnEstandar.setTooltipText("Crea automáticamente las fases típicas de esta edición");
             return btnEstandar;
-        }).setHeader("Acciones");
+        }).setHeader("Acciones").setAutoWidth(true).setFlexGrow(0);
 
         gridEdiciones.asSingleSelect().addValueChangeListener(e -> {
             edicionSeleccionada = e.getValue();
@@ -98,15 +117,20 @@ public class EdicionesView extends VerticalLayout {
         });
     }
 
-    private HorizontalLayout crearPanelFases() {
+    private FlexLayout crearPanelFases() {
         filtroCategoria.setItemLabelGenerator(Categoria::getEtiqueta);
         filtroCategoria.setValue(Categoria.ADULTOS);
         filtroCategoria.addValueChangeListener(e -> refrescarFases());
 
         TextField nombreFase = new TextField("Nueva fase");
         nombreFase.setPlaceholder("Ej: Semifinales - Pase 1");
+        nombreFase.setRequiredIndicatorVisible(true);
+
         IntegerField orden = new IntegerField("Orden");
         orden.setValue(1);
+        orden.setMin(1);
+        orden.setRequiredIndicatorVisible(true);
+
         Checkbox conCriba = new Checkbox("Con criba eliminatoria", true);
 
         Button agregar = new Button("Añadir fase", e -> {
@@ -119,18 +143,26 @@ public class EdicionesView extends VerticalLayout {
             edicionService.agregarFase(edicionSeleccionada.getId(), nueva);
             nombreFase.clear();
             refrescarFases();
+            Notification.show("Fase añadida correctamente").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
         });
+        agregar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        HorizontalLayout panel = new HorizontalLayout(filtroCategoria, nombreFase, orden, conCriba, agregar);
-        panel.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout panel = new FlexLayout(filtroCategoria, nombreFase, orden, conCriba, agregar);
+        panel.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        panel.getStyle().set("gap", "var(--lumo-space-m)");
+        panel.setAlignItems(Alignment.BASELINE);
+        panel.setWidthFull();
         return panel;
     }
 
     private void configurarGridFases() {
+        gridFases.setAriaLabel("Fases de la edición seleccionada");
+        gridFases.setEmptyStateText("Selecciona una edición arriba para ver o añadir fases.");
+
         gridFases.addColumn(Fase::getOrden).setHeader("Orden").setAutoWidth(true);
-        gridFases.addColumn(Fase::getNombre).setHeader("Nombre de Fase");
-        gridFases.addColumn(f -> f.isConCriba() ? "Sí (Eliminatoria)" : "No (Acumulativa)").setHeader("Criba");
-        gridFases.addColumn(f -> f.isCerrada() ? "Cerrada" : "Abierta").setHeader("Acta");
+        gridFases.addColumn(Fase::getNombre).setHeader("Nombre de Fase").setAutoWidth(true);
+        gridFases.addColumn(f -> f.isConCriba() ? "Sí (Eliminatoria)" : "No (Acumulativa)").setHeader("Criba").setAutoWidth(true);
+        gridFases.addColumn(f -> f.isCerrada() ? "Cerrada" : "Abierta").setHeader("Acta").setAutoWidth(true);
     }
 
     private void refrescarEdiciones() {

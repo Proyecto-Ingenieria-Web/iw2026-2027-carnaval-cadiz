@@ -8,7 +8,7 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
@@ -48,6 +48,7 @@ public class CalendarioView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(Edicion::getNombre);
+        selectorEdicion.setPlaceholder("Selecciona edición");
         selectorEdicion.addValueChangeListener(e -> refrescarGrid());
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
@@ -56,18 +57,23 @@ public class CalendarioView extends VerticalLayout {
     }
 
     private void configurarGrid() {
-        grid.addColumn(Sesion::getNombre).setHeader("Sesión");
-        grid.addColumn(s -> s.getFecha().toString()).setHeader("Fecha").setSortable(true);
-        grid.addColumn(s -> s.getHora().toString()).setHeader("Hora");
-        grid.addColumn(s -> s.getFase() != null ? s.getFase().getNombre() : "General").setHeader("Fase");
-        grid.addColumn(s -> s.getAgrupaciones().size() + " actuaciones").setHeader("Programa");
+        grid.setAriaLabel("Calendario de sesiones del concurso");
+        grid.setEmptyStateText("No hay sesiones programadas para esta edición.");
+
+        grid.addColumn(Sesion::getNombre).setHeader("Sesión").setAutoWidth(true);
+        grid.addColumn(s -> s.getFecha().toString()).setHeader("Fecha").setSortable(true).setAutoWidth(true);
+        grid.addColumn(s -> s.getHora().toString()).setHeader("Hora").setAutoWidth(true);
+        grid.addColumn(s -> s.getFase() != null ? s.getFase().getNombre() : "General").setHeader("Fase").setAutoWidth(true);
+        grid.addColumn(s -> s.getAgrupaciones().size() + " actuaciones").setHeader("Programa").setAutoWidth(true);
 
         grid.addComponentColumn(sesion -> {
             Button ver = new Button("Ver orden de actuación", VaadinIcon.LIST_OL.create(),
                     e -> abrirProgramaSesion(sesion));
             ver.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            ver.setAriaLabel("Ver orden de actuación de " + sesion.getNombre());
+            ver.setTooltipText("Consultar las agrupaciones de esta sesión");
             return ver;
-        }).setHeader("Detalle");
+        }).setHeader("Detalle").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void abrirProgramaSesion(Sesion sesion) {
@@ -77,20 +83,24 @@ public class CalendarioView extends VerticalLayout {
 
         ComboBox<Modalidad> filtroModalidad = new ComboBox<>("Filtrar modalidad", Modalidad.values());
         filtroModalidad.setItemLabelGenerator(Modalidad::getEtiqueta);
+        filtroModalidad.setPlaceholder("Todas");
         filtroModalidad.setClearButtonVisible(true);
 
         ComboBox<Categoria> filtroCategoria = new ComboBox<>("Filtrar categoría", Categoria.values());
         filtroCategoria.setItemLabelGenerator(Categoria::getEtiqueta);
+        filtroCategoria.setPlaceholder("Todas");
         filtroCategoria.setClearButtonVisible(true);
 
         Grid<Agrupacion> gridAct = new Grid<>(Agrupacion.class, false);
+        gridAct.setAriaLabel("Orden de actuación de la sesión " + sesion.getNombre());
+        gridAct.setEmptyStateText("No hay agrupaciones que coincidan con el filtro.");
         gridAct.addColumn(a -> a.getOrdenActuacion() != null ? a.getOrdenActuacion() : "—")
                 .setHeader("Orden").setWidth("80px").setFlexGrow(0);
-        gridAct.addColumn(Agrupacion::getNombre).setHeader("Agrupación");
-        gridAct.addColumn(Agrupacion::getLocalidad).setHeader("Localidad");
-        gridAct.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría");
-        gridAct.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad");
-        gridAct.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña");
+        gridAct.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
+        gridAct.addColumn(Agrupacion::getLocalidad).setHeader("Localidad").setAutoWidth(true);
+        gridAct.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría").setAutoWidth(true);
+        gridAct.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
+        gridAct.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
 
         Runnable actualizar = () -> {
             List<Agrupacion> lista = sesion.getAgrupaciones().stream()
@@ -107,7 +117,11 @@ public class CalendarioView extends VerticalLayout {
         filtroCategoria.addValueChangeListener(e -> actualizar.run());
         actualizar.run();
 
-        HorizontalLayout filtros = new HorizontalLayout(filtroCategoria, filtroModalidad);
+        FlexLayout filtros = new FlexLayout(filtroCategoria, filtroModalidad);
+        filtros.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        filtros.getStyle().set("gap", "var(--lumo-space-m)");
+        filtros.setWidthFull();
+
         dialog.add(new VerticalLayout(filtros, gridAct));
         dialog.getFooter().add(new Button("Cerrar", e -> dialog.close()));
         dialog.open();

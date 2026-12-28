@@ -8,10 +8,11 @@ import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.router.RouteAlias;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import es.uca.iw.domain.*;
 import es.uca.iw.service.AgrupacionService;
@@ -19,7 +20,8 @@ import es.uca.iw.service.EdicionService;
 
 import java.util.List;
 
-@Route(value = "portal", layout = MainLayout.class)
+@Route(value = "", layout = MainLayout.class)
+@RouteAlias(value = "portal", layout = MainLayout.class)
 @PageTitle("Portal Público | COAC")
 @AnonymousAllowed
 public class PortalPublicoView extends VerticalLayout {
@@ -47,9 +49,11 @@ public class PortalPublicoView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(Edicion::getNombre);
+        selectorEdicion.setPlaceholder("Selecciona edición");
         selectorEdicion.addValueChangeListener(e -> refrescarGrid());
 
         filtroModalidad.setItemLabelGenerator(Modalidad::getEtiqueta);
+        filtroModalidad.setPlaceholder("Todas");
         filtroModalidad.setClearButtonVisible(true);
         filtroModalidad.addValueChangeListener(e -> refrescarGrid());
 
@@ -57,24 +61,32 @@ public class PortalPublicoView extends VerticalLayout {
             selectorEdicion.setValue(ediciones.getFirst());
         }
 
-        HorizontalLayout filtros = new HorizontalLayout(selectorEdicion, filtroModalidad);
-        filtros.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout filtros = new FlexLayout(selectorEdicion, filtroModalidad);
+        filtros.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        filtros.getStyle().set("gap", "var(--lumo-space-m)");
+        filtros.setAlignItems(Alignment.BASELINE);
+        filtros.setWidthFull();
         add(filtros);
     }
 
     private void configurarGrid() {
-        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setSortable(true);
-        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad").setSortable(true);
-        grid.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría");
-        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad");
-        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña");
+        grid.setAriaLabel("Listado público de agrupaciones admitidas");
+        grid.setEmptyStateText("No hay agrupaciones admitidas para los filtros seleccionados.");
+
+        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setSortable(true).setAutoWidth(true);
+        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad").setSortable(true).setAutoWidth(true);
+        grid.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría").setAutoWidth(true);
+        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
+        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
 
         grid.addComponentColumn(ag -> {
             Button ver = new Button("Ver componentes", VaadinIcon.EYE.create(),
                     e -> abrirFichaPublica(ag));
             ver.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            ver.setAriaLabel("Ver componentes de " + ag.getNombre());
+            ver.setTooltipText("Abrir ficha pública de integrantes");
             return ver;
-        }).setHeader("Ficha");
+        }).setHeader("Ficha").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void abrirFichaPublica(Agrupacion agrupacion) {
@@ -83,9 +95,11 @@ public class PortalPublicoView extends VerticalLayout {
         dialog.setHeaderTitle(agrupacion.getNombre() + " · " + agrupacion.getModalidad().getEtiqueta());
 
         Grid<Participante> gridPart = new Grid<>(Participante.class, false);
-        gridPart.addColumn(Participante::getNombre).setHeader("Nombre");
-        gridPart.addColumn(Participante::getApellidos).setHeader("Apellidos");
-        gridPart.addColumn(p -> p.getRol().getEtiqueta()).setHeader("Rol");
+        gridPart.setAriaLabel("Componentes de " + agrupacion.getNombre());
+        gridPart.setEmptyStateText("No hay componentes registrados públicamente.");
+        gridPart.addColumn(Participante::getNombre).setHeader("Nombre").setAutoWidth(true);
+        gridPart.addColumn(Participante::getApellidos).setHeader("Apellidos").setAutoWidth(true);
+        gridPart.addColumn(p -> p.getRol().getEtiqueta()).setHeader("Rol").setAutoWidth(true);
         // Sin columnas de DNI ni email por privacidad en el portal público
 
         gridPart.setItems(agrupacionService.listarParticipantes(agrupacion));

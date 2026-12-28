@@ -11,7 +11,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.EmailField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -52,29 +52,40 @@ public class AgrupacionesView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(e -> e.getNombre() + " (" + e.getEstado().getEtiqueta() + ")");
+        selectorEdicion.setPlaceholder("Selecciona edición");
         selectorEdicion.addValueChangeListener(e -> refrescarGrid());
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
         }
     }
 
-    private HorizontalLayout crearFormularioInscripcion() {
+    private FlexLayout crearFormularioInscripcion() {
         TextField nombre = new TextField("Nombre de la agrupación");
+        nombre.setRequiredIndicatorVisible(true);
+        nombre.setErrorMessage("El nombre es obligatorio");
+
         TextField localidad = new TextField("Localidad");
+        localidad.setRequiredIndicatorVisible(true);
+        localidad.setErrorMessage("La localidad es obligatoria");
+
         ComboBox<Categoria> categoria = new ComboBox<>("Categoría", Categoria.values());
         categoria.setItemLabelGenerator(Categoria::getEtiqueta);
         categoria.setValue(Categoria.ADULTOS);
+        categoria.setRequiredIndicatorVisible(true);
 
         ComboBox<Modalidad> modalidad = new ComboBox<>("Modalidad", Modalidad.values());
         modalidad.setItemLabelGenerator(m -> m.getEtiqueta() + " (" + m.getMinComponentes() + "-" + m.getMaxComponentes() + ")");
         modalidad.setValue(Modalidad.CHIRIGOTA);
+        modalidad.setRequiredIndicatorVisible(true);
 
         refrescarPenas();
         comboPena.setItemLabelGenerator(Pena::getNombre);
+        comboPena.setPlaceholder("Sin peña");
         comboPena.setClearButtonVisible(true);
 
         Button nuevaPena = new Button(VaadinIcon.PLUS.create(), e -> abrirDialogoNuevaPena());
         nuevaPena.setTooltipText("Dar de alta una nueva peña");
+        nuevaPena.setAriaLabel("Dar de alta una nueva peña");
 
         Button inscribir = new Button("Inscribir Agrupación", e -> {
             Edicion ed = selectorEdicion.getValue();
@@ -98,30 +109,37 @@ public class AgrupacionesView extends VerticalLayout {
         });
         inscribir.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        HorizontalLayout form = new HorizontalLayout(nombre, localidad, categoria, modalidad, comboPena, nuevaPena, inscribir);
-        form.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout form = new FlexLayout(nombre, localidad, categoria, modalidad, comboPena, nuevaPena, inscribir);
+        form.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        form.getStyle().set("gap", "var(--lumo-space-m)");
+        form.setAlignItems(Alignment.BASELINE);
         form.setWidthFull();
         return form;
     }
 
     private void configurarGrid() {
-        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación");
-        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad");
-        grid.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría");
-        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad");
-        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña");
+        grid.setAriaLabel("Listado de agrupaciones inscritas");
+        grid.setEmptyStateText("No hay agrupaciones inscritas en esta edición.");
+
+        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
+        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad").setAutoWidth(true);
+        grid.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría").setAutoWidth(true);
+        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
+        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
         grid.addColumn(a -> {
             long enEscena = agrupacionService.contarComponentesEnEscena(a);
             return enEscena + " (" + a.getModalidad().getMinComponentes() + "-" + a.getModalidad().getMaxComponentes() + ")";
-        }).setHeader("En escena");
-        grid.addColumn(a -> a.getEstado().getEtiqueta()).setHeader("Estado");
+        }).setHeader("En escena").setAutoWidth(true);
+        grid.addColumn(a -> a.getEstado().getEtiqueta()).setHeader("Estado").setAutoWidth(true);
 
         grid.addComponentColumn(ag -> {
             Button btn = new Button("Participantes", VaadinIcon.USERS.create(),
                     e -> abrirDialogoParticipantes(ag));
             btn.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            btn.setAriaLabel("Gestionar participantes de " + ag.getNombre());
+            btn.setTooltipText("Ver, añadir o quitar integrantes");
             return btn;
-        }).setHeader("Ficha");
+        }).setHeader("Ficha").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void abrirDialogoNuevaPena() {
@@ -129,8 +147,13 @@ public class AgrupacionesView extends VerticalLayout {
         dialog.setHeaderTitle("Alta rápida de Peña");
 
         TextField nombre = new TextField("Nombre de la peña");
+        nombre.setRequiredIndicatorVisible(true);
+        nombre.setWidthFull();
+
         TextField localidad = new TextField("Localidad");
+        localidad.setRequiredIndicatorVisible(true);
         localidad.setValue("Cádiz");
+        localidad.setWidthFull();
 
         Button guardar = new Button("Guardar", e -> {
             if (nombre.isEmpty() || localidad.isEmpty()) {
@@ -157,7 +180,12 @@ public class AgrupacionesView extends VerticalLayout {
         dialog.setHeaderTitle("Participantes · " + agrupacion.getNombre() + " (" + agrupacion.getModalidad().getEtiqueta() + ")");
 
         Span contador = new Span();
+        contador.getElement().setAttribute("role", "status");
+        contador.getElement().setAttribute("aria-live", "polite");
+
         Grid<Participante> gridPart = new Grid<>(Participante.class, false);
+        gridPart.setAriaLabel("Participantes de " + agrupacion.getNombre());
+        gridPart.setEmptyStateText("Aún no hay participantes dados de alta.");
 
         Runnable refrescar = () -> {
             List<Participante> lista = agrupacionService.listarParticipantes(agrupacion);
@@ -173,11 +201,11 @@ public class AgrupacionesView extends VerticalLayout {
             refrescarGrid();
         };
 
-        gridPart.addColumn(Participante::getNombre).setHeader("Nombre");
-        gridPart.addColumn(Participante::getApellidos).setHeader("Apellidos");
-        gridPart.addColumn(p -> p.getRol().getEtiqueta()).setHeader("Rol");
-        gridPart.addColumn(p -> p.getRol().isCuentaEnEscena() ? "Sí" : "No").setHeader("¿Escena?");
-        gridPart.addColumn(Participante::getDni).setHeader("DNI");
+        gridPart.addColumn(Participante::getNombre).setHeader("Nombre").setAutoWidth(true);
+        gridPart.addColumn(Participante::getApellidos).setHeader("Apellidos").setAutoWidth(true);
+        gridPart.addColumn(p -> p.getRol().getEtiqueta()).setHeader("Rol").setAutoWidth(true);
+        gridPart.addColumn(p -> p.getRol().isCuentaEnEscena() ? "Sí" : "No").setHeader("¿Escena?").setAutoWidth(true);
+        gridPart.addColumn(Participante::getDni).setHeader("DNI").setAutoWidth(true);
         gridPart.addComponentColumn(p -> {
             Button borrar = new Button(VaadinIcon.TRASH.create(), e -> {
                 try {
@@ -188,16 +216,22 @@ public class AgrupacionesView extends VerticalLayout {
                 }
             });
             borrar.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY_INLINE);
+            borrar.setTooltipText("Eliminar participante");
+            borrar.setAriaLabel("Eliminar a " + p.getNombre() + " " + p.getApellidos());
             return borrar;
-        }).setHeader("Quitar");
+        }).setHeader("Quitar").setAutoWidth(true).setFlexGrow(0);
 
         TextField nombre = new TextField("Nombre");
+        nombre.setRequiredIndicatorVisible(true);
         TextField apellidos = new TextField("Apellidos");
+        apellidos.setRequiredIndicatorVisible(true);
         ComboBox<RolParticipante> rol = new ComboBox<>("Rol", RolParticipante.values());
         rol.setItemLabelGenerator(RolParticipante::getEtiqueta);
         rol.setValue(RolParticipante.COMPONENTE);
+        rol.setRequiredIndicatorVisible(true);
         TextField dni = new TextField("DNI (interno)");
         EmailField email = new EmailField("Email (interno)");
+        email.setErrorMessage("Introduce un correo válido");
 
         Button addBtn = new Button("Añadir", e -> {
             if (nombre.isEmpty() || apellidos.isEmpty() || rol.getValue() == null) {
@@ -220,8 +254,10 @@ public class AgrupacionesView extends VerticalLayout {
         });
         addBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        HorizontalLayout formAdd = new HorizontalLayout(nombre, apellidos, rol, dni, email, addBtn);
-        formAdd.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout formAdd = new FlexLayout(nombre, apellidos, rol, dni, email, addBtn);
+        formAdd.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        formAdd.getStyle().set("gap", "var(--lumo-space-s)");
+        formAdd.setAlignItems(Alignment.BASELINE);
         formAdd.setWidthFull();
 
         Button enviarRevision = new Button("Enviar a revisión", e -> {

@@ -9,6 +9,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.FlexComponent;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.orderedlayout.Scroller;
 import com.vaadin.flow.component.sidenav.SideNav;
 import com.vaadin.flow.component.sidenav.SideNavItem;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
@@ -25,24 +26,43 @@ public class MainLayout extends AppLayout {
         this.authenticationContext = authenticationContext;
 
         DrawerToggle toggle = new DrawerToggle();
+        toggle.setAriaLabel("Alternar menú de navegación");
+        toggle.setTooltipText("Mostrar u ocultar menú");
+
         H1 title = new H1("COAC · Gestión del Concurso");
-        title.addClassNames(LumoUtility.FontSize.LARGE, LumoUtility.Margin.NONE);
+        title.addClassNames(
+                LumoUtility.FontSize.LARGE,
+                LumoUtility.Margin.NONE,
+                LumoUtility.Overflow.HIDDEN,
+                LumoUtility.TextOverflow.ELLIPSIS,
+                LumoUtility.Whitespace.NOWRAP
+        );
 
         HorizontalLayout header = new HorizontalLayout(toggle, title);
         header.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.CENTER);
         header.expand(title);
         header.setWidthFull();
-        header.addClassNames(LumoUtility.Padding.Vertical.NONE, LumoUtility.Padding.Horizontal.MEDIUM);
+        header.addClassNames(
+                LumoUtility.Padding.Vertical.NONE,
+                LumoUtility.Padding.Horizontal.MEDIUM,
+                LumoUtility.Gap.SMALL
+        );
 
-        // Si hay sesión iniciada mostramos usuario y logout; si no, botón de acceso
         if (authenticationContext.isAuthenticated()) {
             authenticationContext.getAuthenticatedUser(UserDetails.class).ifPresent(user -> {
                 Span usuarioLabel = new Span("Hola, " + user.getUsername());
-                usuarioLabel.addClassNames(LumoUtility.FontSize.SMALL, LumoUtility.TextColor.SECONDARY);
+                usuarioLabel.addClassNames(
+                        LumoUtility.FontSize.SMALL,
+                        LumoUtility.TextColor.SECONDARY,
+                        LumoUtility.Display.HIDDEN,
+                        LumoUtility.Display.Breakpoint.Small.FLEX
+                );
 
                 Button logout = new Button("Cerrar sesión", VaadinIcon.SIGN_OUT.create(),
                         e -> authenticationContext.logout());
                 logout.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+                logout.setTooltipText("Cerrar la sesión actual");
+                logout.setAriaLabel("Cerrar sesión de " + user.getUsername());
 
                 header.add(usuarioLabel, logout);
             });
@@ -50,11 +70,13 @@ public class MainLayout extends AppLayout {
             Button login = new Button("Iniciar sesión", VaadinIcon.SIGN_IN.create(),
                     e -> getUI().ifPresent(ui -> ui.navigate("login")));
             login.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
+            login.setTooltipText("Acceder con tu cuenta");
             header.add(login);
         }
 
-        // Menú lateral
+        // Menú lateral accesible
         SideNav nav = new SideNav();
+        nav.setLabel("Navegación principal");
         nav.addItem(new SideNavItem("Portal Público", PortalPublicoView.class, VaadinIcon.GLOBE.create()));
         nav.addItem(new SideNavItem("Calendario Sesiones", CalendarioView.class, VaadinIcon.CALENDAR_CLOCK.create()));
         nav.addItem(new SideNavItem("Clasificación", ClasificacionView.class, VaadinIcon.TROPHY.create()));
@@ -72,7 +94,11 @@ public class MainLayout extends AppLayout {
             nav.addItem(new SideNavItem("Panel del Jurado", JuradoView.class, VaadinIcon.STAR.create()));
         }
 
-        addToNavbar(header);
-        addToDrawer(nav);
+        Scroller scroller = new Scroller(nav);
+        scroller.setClassName(LumoUtility.Padding.SMALL);
+
+        setPrimarySection(Section.DRAWER);
+        addToNavbar(true, header);
+        addToDrawer(scroller);
     }
 }

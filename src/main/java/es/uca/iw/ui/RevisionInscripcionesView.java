@@ -46,6 +46,7 @@ public class RevisionInscripcionesView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(e -> e.getNombre() + " (" + e.getEstado().getEtiqueta() + ")");
+        selectorEdicion.setPlaceholder("Selecciona edición");
         selectorEdicion.addValueChangeListener(e -> refrescarGrid());
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
@@ -53,15 +54,18 @@ public class RevisionInscripcionesView extends VerticalLayout {
     }
 
     private void configurarGrid() {
-        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación");
-        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad");
-        grid.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría");
-        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad");
-        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña");
+        grid.setAriaLabel("Inscripciones pendientes de revisión");
+        grid.setEmptyStateText("No hay agrupaciones pendientes de revisión en esta edición.");
+
+        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
+        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad").setAutoWidth(true);
+        grid.addColumn(a -> a.getCategoria().getEtiqueta()).setHeader("Categoría").setAutoWidth(true);
+        grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
+        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
         grid.addColumn(a -> {
             long enEscena = agrupacionService.contarComponentesEnEscena(a);
             return enEscena + " (" + a.getModalidad().getMinComponentes() + "-" + a.getModalidad().getMaxComponentes() + ")";
-        }).setHeader("En escena");
+        }).setHeader("En escena").setAutoWidth(true);
 
         grid.addComponentColumn(ag -> {
             Button admitir = new Button("Admitir", VaadinIcon.CHECK.create(), e -> {
@@ -76,6 +80,8 @@ public class RevisionInscripcionesView extends VerticalLayout {
                 }
             });
             admitir.addThemeVariants(ButtonVariant.LUMO_SUCCESS, ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
+            admitir.setAriaLabel("Admitir agrupación " + ag.getNombre());
+            admitir.setTooltipText("Aprobar inscripción y admitir en el concurso");
 
             Button rechazar = new Button("Devolver a borrador", VaadinIcon.ARROW_BACKWARD.create(), e -> {
                 try {
@@ -89,9 +95,13 @@ public class RevisionInscripcionesView extends VerticalLayout {
                 }
             });
             rechazar.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_SMALL);
+            rechazar.setAriaLabel("Devolver a borrador " + ag.getNombre());
+            rechazar.setTooltipText("Devolver al representante para subsanar datos");
 
-            return new HorizontalLayout(admitir, rechazar);
-        }).setHeader("Decisión");
+            HorizontalLayout acciones = new HorizontalLayout(admitir, rechazar);
+            acciones.getStyle().set("flex-wrap", "wrap");
+            return acciones;
+        }).setHeader("Decisión").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void refrescarGrid() {

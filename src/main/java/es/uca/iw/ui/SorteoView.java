@@ -8,6 +8,7 @@ import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
@@ -47,6 +48,7 @@ public class SorteoView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(Edicion::getNombre);
+        selectorEdicion.setPlaceholder("Selecciona edición");
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
         }
@@ -77,18 +79,25 @@ public class SorteoView extends VerticalLayout {
             }
         });
         btnSortear.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        btnSortear.setTooltipText("Asigna aleatoriamente el orden de actuación al grupo seleccionado");
 
-        HorizontalLayout barra = new HorizontalLayout(selectorEdicion, selectorCategoria, selectorModalidad, btnSortear);
-        barra.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout barra = new FlexLayout(selectorEdicion, selectorCategoria, selectorModalidad, btnSortear);
+        barra.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        barra.getStyle().set("gap", "var(--lumo-space-m)");
+        barra.setAlignItems(Alignment.BASELINE);
+        barra.setWidthFull();
         add(barra);
     }
 
     private void configurarGrid() {
+        grid.setAriaLabel("Orden de actuación tras el sorteo");
+        grid.setEmptyStateText("No hay agrupaciones admitidas para este grupo.");
+
         grid.addColumn(a -> a.getOrdenActuacion() != null ? a.getOrdenActuacion() : "Sin sortear")
                 .setHeader("Orden").setWidth("120px").setFlexGrow(0);
-        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación");
-        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad");
-        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña");
+        grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
+        grid.addColumn(Agrupacion::getLocalidad).setHeader("Localidad").setAutoWidth(true);
+        grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
 
         grid.addComponentColumn(ag -> {
             Button subir = new Button(VaadinIcon.ARROW_UP.create(), e -> {
@@ -97,6 +106,8 @@ public class SorteoView extends VerticalLayout {
                 refrescarGrid();
             });
             subir.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            subir.setTooltipText("Subir una posición");
+            subir.setAriaLabel("Subir posición de " + ag.getNombre());
 
             Button bajar = new Button(VaadinIcon.ARROW_DOWN.create(), e -> {
                 sorteoService.moverPosicion(selectorEdicion.getValue(),
@@ -104,9 +115,11 @@ public class SorteoView extends VerticalLayout {
                 refrescarGrid();
             });
             bajar.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            bajar.setTooltipText("Bajar una posición");
+            bajar.setAriaLabel("Bajar posición de " + ag.getNombre());
 
             return new HorizontalLayout(subir, bajar);
-        }).setHeader("Ajuste manual");
+        }).setHeader("Ajuste manual").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void refrescarGrid() {

@@ -10,6 +10,7 @@ import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
@@ -60,6 +61,7 @@ public class SesionesView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(Edicion::getNombre);
+        selectorEdicion.setPlaceholder("Selecciona edición");
         selectorEdicion.addValueChangeListener(e -> refrescarGrid());
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
@@ -67,23 +69,32 @@ public class SesionesView extends VerticalLayout {
 
         Button btnNueva = new Button("Nueva sesión", VaadinIcon.PLUS.create(), e -> abrirDialogoNuevaSesion());
         btnNueva.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        btnNueva.setTooltipText("Crear una nueva sesión para esta edición");
 
-        HorizontalLayout barra = new HorizontalLayout(selectorEdicion, btnNueva);
-        barra.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout barra = new FlexLayout(selectorEdicion, btnNueva);
+        barra.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        barra.getStyle().set("gap", "var(--lumo-space-m)");
+        barra.setAlignItems(Alignment.BASELINE);
+        barra.setWidthFull();
         add(barra);
     }
 
     private void configurarGrid() {
-        grid.addColumn(Sesion::getNombre).setHeader("Sesión");
-        grid.addColumn(s -> s.getFecha().toString()).setHeader("Fecha");
-        grid.addColumn(s -> s.getHora().toString()).setHeader("Hora");
-        grid.addColumn(s -> s.getFase() != null ? s.getFase().getNombre() : "Sin fase").setHeader("Fase");
-        grid.addColumn(s -> s.getAgrupaciones().size() + " agrupaciones").setHeader("Actuaciones");
+        grid.setAriaLabel("Listado de sesiones planificadas");
+        grid.setEmptyStateText("No hay sesiones planificadas para esta edición.");
+
+        grid.addColumn(Sesion::getNombre).setHeader("Sesión").setAutoWidth(true);
+        grid.addColumn(s -> s.getFecha().toString()).setHeader("Fecha").setAutoWidth(true);
+        grid.addColumn(s -> s.getHora().toString()).setHeader("Hora").setAutoWidth(true);
+        grid.addColumn(s -> s.getFase() != null ? s.getFase().getNombre() : "Sin fase").setHeader("Fase").setAutoWidth(true);
+        grid.addColumn(s -> s.getAgrupaciones().size() + " agrupaciones").setHeader("Actuaciones").setAutoWidth(true);
 
         grid.addComponentColumn(sesion -> {
             Button gestionar = new Button("Asignar agrupaciones", VaadinIcon.GROUP.create(),
                     e -> abrirDialogoAgrupaciones(sesion));
             gestionar.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            gestionar.setAriaLabel("Asignar agrupaciones a " + sesion.getNombre());
+            gestionar.setTooltipText("Gestionar las actuaciones de esta sesión");
 
             Button eliminar = new Button(VaadinIcon.TRASH.create(), e -> {
                 sesionService.eliminarSesion(sesion.getId());
@@ -91,9 +102,13 @@ public class SesionesView extends VerticalLayout {
                 Notification.show("Sesión eliminada").addThemeVariants(NotificationVariant.LUMO_CONTRAST);
             });
             eliminar.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_SMALL);
+            eliminar.setTooltipText("Eliminar sesión");
+            eliminar.setAriaLabel("Eliminar sesión " + sesion.getNombre());
 
-            return new HorizontalLayout(gestionar, eliminar);
-        }).setHeader("Acciones");
+            HorizontalLayout acciones = new HorizontalLayout(gestionar, eliminar);
+            acciones.getStyle().set("flex-wrap", "wrap");
+            return acciones;
+        }).setHeader("Acciones").setAutoWidth(true).setFlexGrow(0);
     }
 
     private void abrirDialogoNuevaSesion() {
@@ -105,9 +120,16 @@ public class SesionesView extends VerticalLayout {
         dialog.setHeaderTitle("Nueva sesión");
 
         TextField nombre = new TextField("Nombre (ej. Preliminares - Sesión 1)");
+        nombre.setRequiredIndicatorVisible(true);
+        nombre.setErrorMessage("El nombre es obligatorio");
         nombre.setWidthFull();
+
         DatePicker fecha = new DatePicker("Fecha", LocalDate.now());
+        fecha.setRequiredIndicatorVisible(true);
+        fecha.setPlaceholder("dd/mm/aaaa");
+
         TimePicker hora = new TimePicker("Hora", LocalTime.of(20, 0));
+        hora.setRequiredIndicatorVisible(true);
 
         Button guardar = new Button("Guardar", e -> {
             try {
@@ -133,9 +155,11 @@ public class SesionesView extends VerticalLayout {
         dialog.setHeaderTitle("Actuaciones · " + sesion.getNombre());
 
         Grid<Agrupacion> gridAg = new Grid<>(Agrupacion.class, false);
-        gridAg.addColumn(a -> a.getOrdenActuacion() != null ? a.getOrdenActuacion() : "—").setHeader("Orden").setWidth("80px");
-        gridAg.addColumn(Agrupacion::getNombre).setHeader("Agrupación");
-        gridAg.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad");
+        gridAg.setAriaLabel("Agrupaciones asignadas a " + sesion.getNombre());
+        gridAg.setEmptyStateText("Aún no hay agrupaciones asignadas a esta sesión.");
+        gridAg.addColumn(a -> a.getOrdenActuacion() != null ? a.getOrdenActuacion() : "—").setHeader("Orden").setWidth("80px").setFlexGrow(0);
+        gridAg.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
+        gridAg.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
         gridAg.addComponentColumn(ag -> {
             Button quitar = new Button("Quitar", e -> {
                 Sesion actualizada = sesionService.quitarAgrupacion(sesion.getId(), ag.getId());
@@ -144,14 +168,17 @@ public class SesionesView extends VerticalLayout {
                 refrescarGrid();
             });
             quitar.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_SMALL);
+            quitar.setAriaLabel("Quitar " + ag.getNombre() + " de la sesión");
+            quitar.setTooltipText("Eliminar agrupación de esta sesión");
             return quitar;
-        }).setHeader("Acción");
+        }).setHeader("Acción").setAutoWidth(true).setFlexGrow(0);
 
         refrescarGridAgrupaciones(gridAg, sesion);
 
         ComboBox<Agrupacion> selectorAg = new ComboBox<>("Añadir agrupación admitida");
         selectorAg.setItems(agrupacionService.listarAdmitidasPorEdicion(sesion.getEdicion()));
         selectorAg.setItemLabelGenerator(a -> a.getNombre() + " (" + a.getModalidad().getEtiqueta() + ")");
+        selectorAg.setPlaceholder("Selecciona agrupación");
         selectorAg.setWidthFull();
 
         Button btnAnadir = new Button("Añadir", VaadinIcon.PLUS.create(), e -> {

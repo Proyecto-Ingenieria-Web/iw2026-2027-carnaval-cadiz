@@ -9,6 +9,7 @@ import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
+import com.vaadin.flow.component.orderedlayout.FlexLayout;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
@@ -48,6 +49,9 @@ public class ClasificacionView extends VerticalLayout {
         add(new H2("Clasificación Oficial"));
         add(new Paragraph("Solo se muestran las puntuaciones publicadas oficialmente por Secretaría (RN-09)."));
 
+        infoEstado.getElement().setAttribute("role", "status");
+        infoEstado.getElement().setAttribute("aria-live", "polite");
+
         configurarFiltros();
         if (esSecretaria) {
             configurarBotonesSecretaria();
@@ -64,6 +68,7 @@ public class ClasificacionView extends VerticalLayout {
         List<Edicion> ediciones = edicionService.listarTodas();
         selectorEdicion.setItems(ediciones);
         selectorEdicion.setItemLabelGenerator(Edicion::getNombre);
+        selectorEdicion.setPlaceholder("Selecciona edición");
         if (!ediciones.isEmpty()) {
             selectorEdicion.setValue(ediciones.getFirst());
         }
@@ -72,41 +77,56 @@ public class ClasificacionView extends VerticalLayout {
         selectorCategoria.setValue(Categoria.ADULTOS);
 
         selectorModalidad.setItemLabelGenerator(Modalidad::getEtiqueta);
+        selectorModalidad.setPlaceholder("Todas");
         selectorModalidad.setClearButtonVisible(true);
 
         selectorFase.setItemLabelGenerator(Fase::getNombre);
+        selectorFase.setPlaceholder("Selecciona fase");
 
         selectorEdicion.addValueChangeListener(e -> { cargarFases(); refrescarGrid(); });
         selectorCategoria.addValueChangeListener(e -> { cargarFases(); refrescarGrid(); });
         selectorModalidad.addValueChangeListener(e -> refrescarGrid());
         selectorFase.addValueChangeListener(e -> refrescarGrid());
 
-        HorizontalLayout barra = new HorizontalLayout(selectorEdicion, selectorCategoria, selectorModalidad, selectorFase);
-        barra.setDefaultVerticalComponentAlignment(Alignment.BASELINE);
+        FlexLayout barra = new FlexLayout(selectorEdicion, selectorCategoria, selectorModalidad, selectorFase);
+        barra.setFlexWrap(FlexLayout.FlexWrap.WRAP);
+        barra.getStyle().set("gap", "var(--lumo-space-m)");
+        barra.setAlignItems(Alignment.BASELINE);
+        barra.setWidthFull();
         add(barra);
     }
 
     private void configurarBotonesSecretaria() {
         Button publicar = new Button("Publicar puntuaciones de la fase", VaadinIcon.EYE.create(), e -> {
             Fase fase = selectorFase.getValue();
-            if (fase == null) return;
+            if (fase == null) {
+                Notification.show("Selecciona primero una fase").addThemeVariants(NotificationVariant.LUMO_ERROR);
+                return;
+            }
             int actualizadas = puntuacionService.cambiarPublicacionFase(fase, true);
             refrescarGrid();
             Notification.show("Se han publicado " + actualizadas + " puntuaciones de " + fase.getNombre())
                     .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
         });
         publicar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        publicar.setTooltipText("Hace visibles las puntuaciones al público");
 
         Button ocultar = new Button("Ocultar fase", VaadinIcon.EYE_SLASH.create(), e -> {
             Fase fase = selectorFase.getValue();
-            if (fase == null) return;
+            if (fase == null) {
+                Notification.show("Selecciona primero una fase").addThemeVariants(NotificationVariant.LUMO_ERROR);
+                return;
+            }
             int actualizadas = puntuacionService.cambiarPublicacionFase(fase, false);
             refrescarGrid();
             Notification.show("Se han ocultado " + actualizadas + " puntuaciones de " + fase.getNombre())
                     .addThemeVariants(NotificationVariant.LUMO_CONTRAST);
         });
+        ocultar.setTooltipText("Oculta temporalmente las puntuaciones publicadas de esta fase");
 
-        add(new HorizontalLayout(publicar, ocultar));
+        HorizontalLayout acciones = new HorizontalLayout(publicar, ocultar);
+        acciones.getStyle().set("flex-wrap", "wrap");
+        add(acciones);
     }
 
     private void cargarFases() {
@@ -123,11 +143,14 @@ public class ClasificacionView extends VerticalLayout {
     }
 
     private void configurarGrid() {
-        grid.addColumn(f -> f.agrupacion().getNombre()).setHeader("Agrupación");
-        grid.addColumn(f -> f.agrupacion().getModalidad().getEtiqueta()).setHeader("Modalidad");
-        grid.addColumn(f -> f.agrupacion().getLocalidad()).setHeader("Localidad");
+        grid.setAriaLabel("Clasificación oficial de agrupaciones");
+        grid.setEmptyStateText("No hay puntuaciones publicadas para los filtros actuales.");
+
+        grid.addColumn(f -> f.agrupacion().getNombre()).setHeader("Agrupación").setAutoWidth(true);
+        grid.addColumn(f -> f.agrupacion().getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
+        grid.addColumn(f -> f.agrupacion().getLocalidad()).setHeader("Localidad").setAutoWidth(true);
         grid.addColumn(PuntuacionService.FilaClasificacion::numJurados).setHeader("Jurados").setWidth("90px").setFlexGrow(0);
-        grid.addColumn(f -> String.format("%.2f pts", f.puntuacionMedia())).setHeader("Puntuación media");
+        grid.addColumn(f -> String.format("%.2f pts", f.puntuacionMedia())).setHeader("Puntuación media").setAutoWidth(true);
     }
 
     private void refrescarGrid() {

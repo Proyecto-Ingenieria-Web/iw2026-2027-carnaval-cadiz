@@ -57,6 +57,7 @@ public class MainLayout extends AppLayout {
         SideNav nav = new SideNav();
         nav.addItem(new SideNavItem("Portal Público", PortalPublicoView.class, VaadinIcon.GLOBE.create()));
         nav.addItem(new SideNavItem("Calendario Sesiones", CalendarioView.class, VaadinIcon.CALENDAR_CLOCK.create()));
+        nav.addItem(new SideNavItem("Clasificación", ClasificacionView.class, VaadinIcon.TROPHY.create()));
 
         if (authenticationContext.hasRole("SECRETARIA")) {
             nav.addItem(new SideNavItem("Ediciones y Fases", EdicionesView.class, VaadinIcon.CALENDAR.create()));

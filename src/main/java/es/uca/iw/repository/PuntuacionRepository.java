@@ -12,4 +12,5 @@ public interface PuntuacionRepository extends JpaRepository<Puntuacion, Long> {
     Optional<Puntuacion> findByAgrupacionAndFaseAndJuradoUsername(Agrupacion agrupacion, Fase fase, String juradoUsername);
     List<Puntuacion> findByFaseAndJuradoUsername(Fase fase, String juradoUsername);
     List<Puntuacion> findByFaseAndPublicadaTrue(Fase fase);
+    List<Puntuacion> findByFase(Fase fase);
 }

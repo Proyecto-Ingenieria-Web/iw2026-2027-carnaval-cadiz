@@ -3,6 +3,7 @@ package es.uca.iw.config;
 import es.uca.iw.domain.*;
 import es.uca.iw.repository.AgrupacionRepository;
 import es.uca.iw.repository.EdicionRepository;
+import es.uca.iw.repository.MaterialHistoricoRepository;
 import es.uca.iw.repository.PenaRepository;
 import es.uca.iw.repository.SesionRepository;
 import es.uca.iw.repository.UsuarioRepository;
@@ -41,6 +42,7 @@ public class DataInitializer {
                                PenaRepository penaRepository,
                                AgrupacionRepository agrupacionRepository,
                                SesionRepository sesionRepository,
+                               MaterialHistoricoRepository materialRepository,
                                PasswordEncoder encoder,
                                @Value("${coac.clave-inicial:}") String claveInicial,
                                @Value("${coac.demo.activo:false}") boolean demoActiva) {
@@ -80,6 +82,8 @@ public class DataInitializer {
                         LocalDate.of(2027, 1, 21), LocalTime.of(20, 0), coac, clasificatorias);
                 sesion2.getAgrupaciones().add(ag3);
                 sesionRepository.saveAll(List.of(sesion1, sesion2));
+
+                crearArchivo(edicionService, agrupacionRepository, materialRepository, pena1, pena2);
             }
         };
     }
@@ -97,6 +101,57 @@ public class DataInitializer {
             usuarioRepository.save(new Usuario("rep", encoder.encode(clave), "Representante Legal", RolUsuario.REPRESENTANTE));
             usuarioRepository.save(new Usuario("jurado", encoder.encode(clave), "Miembro del Jurado", RolUsuario.JURADO));
         }
+    }
+
+    /** Ediciones anteriores ficticias; las letras están escritas para la demostración. */
+    private void crearArchivo(EdicionService edicionService, AgrupacionRepository agrupacionRepository,
+                              MaterialHistoricoRepository materialRepository, Pena pena1, Pena pena2) {
+        Edicion coac2026 = edicionFinalizada(edicionService, 2026);
+        Edicion coac2025 = edicionFinalizada(edicionService, 2025);
+
+        Agrupacion levante = historica("Los del Levante", Categoria.ADULTOS, Modalidad.CHIRIGOTA, coac2026, pena1, Premio.PRIMERO);
+        levante.addParticipante(new Participante("Andrés", "Vega Luna", RolParticipante.AUTOR_LETRA_Y_MUSICA));
+        levante.addParticipante(new Participante("Lucía", "Campos Rey", RolParticipante.DIRECTOR));
+        Agrupacion marea = historica("La Marea Alta", Categoria.ADULTOS, Modalidad.COMPARSA, coac2026, pena2, Premio.SEGUNDO);
+        marea.addParticipante(new Participante("Elena", "Prieto Sanz", RolParticipante.AUTOR_LETRA));
+        marea.addParticipante(new Participante("Andrés", "Vega Luna", RolParticipante.AUTOR_MUSICA));
+        Agrupacion grumetes = historica("Los Grumetes", Categoria.INFANTILES, Modalidad.COMPARSA, coac2026, null, Premio.PRIMERO);
+        Agrupacion vecinos = historica("Los Vecinos del Quinto", Categoria.ADULTOS, Modalidad.CHIRIGOTA, coac2025, pena1, Premio.TERCERO);
+        vecinos.addParticipante(new Participante("Andrés", "Vega Luna", RolParticipante.AUTOR_LETRA));
+        Agrupacion coro = historica("El Coro de la Alameda", Categoria.ADULTOS, Modalidad.CORO, coac2025, null, null);
+        agrupacionRepository.saveAll(List.of(levante, marea, grumetes, vecinos, coro));
+
+        materialRepository.saveAll(List.of(
+                new MaterialHistorico(levante, TipoMaterial.LETRA, "Estribillo", """
+                        Sopla el levante en mi calle,
+                        se me ha volado el disfraz,
+                        pero el compás no lo suelto,
+                        que me lo vuelve a prestar."""
+                        , null),
+                new MaterialHistorico(levante, TipoMaterial.VIDEO, "Búsqueda de actuaciones del COAC", null,
+                        "https://www.youtube.com/results?search_query=COAC+carnaval+de+cadiz"),
+                new MaterialHistorico(marea, TipoMaterial.LETRA, "Pasodoble a la bahía", """
+                        Cuando sube la marea
+                        viene la bahía a cantar,
+                        y en cada ola que llega
+                        hay un febrero de más."""
+                        , null)));
+    }
+
+    private Edicion edicionFinalizada(EdicionService edicionService, int anio) {
+        Edicion edicion = new Edicion(anio, "COAC " + anio);
+        edicion.setEstado(EstadoEdicion.FINALIZADA);
+        return edicionService.guardarEdicion(edicion);
+    }
+
+    private Agrupacion historica(String nombre, Categoria categoria, Modalidad modalidad,
+                                 Edicion edicion, Pena pena, Premio premio) {
+        Agrupacion agrupacion = new Agrupacion(nombre, "Cádiz", categoria, modalidad, edicion);
+        agrupacion.setEstado(EstadoInscripcion.ADMITIDA);
+        agrupacion.setHistorica(true);
+        agrupacion.setPena(pena);
+        agrupacion.setPremio(premio);
+        return agrupacion;
     }
 
     /** Agrupación admitida con el mínimo de componentes que exige su modalidad (RN-06). */

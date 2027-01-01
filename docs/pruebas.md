@@ -37,10 +37,11 @@ GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio 
 | `SorteoServiceTest` | 1 | Posiciones únicas y ajuste manual |
 | `FiltroCuentaVigenteTest` | 3 | Revocación de la sesión al desactivar la cuenta o cambiar el rol |
 | `PuntuacionServiceIT` | 4 | Cierre de fase y publicación de puntuaciones |
+| `ArchivoServiceIT` | 11 | Filtros, paginación, visibilidad, enlaces no seguros y permisos del archivo |
 | `UsuarioServiceIT` | 10 | Alta, validación, permisos y cambio de contraseña |
 | `AccesoActuatorIT` | 2 | Estado público sin detalles; métricas solo para el Administrador |
-| `VistasIT` | 6 | Vistas principales con cada rol sobre los datos de demostración |
-| **Total** | **43** | Todas correctas a 1 de enero de 2027 |
+| `VistasIT` | 8 | Vistas principales con cada rol sobre los datos de demostración |
+| **Total** | **56** | Todas correctas a 1 de enero de 2027 |
 
 ## 4. Trazabilidad con las reglas de negocio
 
@@ -55,12 +56,13 @@ GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio 
 | RN-07 Participación múltiple | Sin prueba: el sistema no aplica ninguna restricción |
 | RN-08 Sorteo | `SorteoServiceTest` |
 | RN-09 Publicación de puntuaciones | `PuntuacionServiceIT` |
+| RN-10 Archivo histórico | `ArchivoServiceIT`, `VistasIT.elPublicoBuscaEnElArchivoYAbreUnaFicha` |
 
 ## 5. Técnicas de diseño de casos
 
 - **Valores límite:** las notas se prueban en 0, 50 y 100, y fuera de rango en -0,1 y 100,1; las contraseñas, con 9 y 73 caracteres.
 - **Clases de equivalencia:** nombres de usuario vacíos, demasiado cortos, con espacios y con letras no admitidas.
-- **Casos negativos de seguridad:** un representante intenta leer, modificar y enviar una agrupación ajena; Secretaría intenta gestionar cuentas.
+- **Casos negativos de seguridad:** un representante intenta leer, modificar y enviar una agrupación ajena; Secretaría intenta gestionar cuentas; un visitante intenta catalogar; se intenta guardar un enlace `javascript:`.
 - **Transiciones de estado:** una inscripción enviada no se puede reenviar ni modificar.
 
 ## 6. Pruebas de aceptación manuales

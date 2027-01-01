@@ -3,9 +3,13 @@ package es.uca.iw.ui;
 import com.vaadin.browserless.SpringBrowserlessTest;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.details.Details;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
+import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.Paragraph;
+import com.vaadin.flow.component.textfield.TextField;
+import es.uca.iw.domain.Agrupacion;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.test.context.support.WithAnonymousUser;
@@ -98,6 +102,37 @@ class VistasIT extends SpringBrowserlessTest {
         $view(Button.class).withText("Nuevo usuario").single().click();
         $(Button.class).withText("Guardar").single().click();
         assertThat($(Dialog.class).exists()).as("los datos no válidos no cierran el diálogo").isTrue();
+    }
+
+    @Test
+    @WithAnonymousUser
+    void elPublicoBuscaEnElArchivoYAbreUnaFicha() {
+        navigate(ArchivoHistoricoView.class);
+        Grid<?> grid = $view(Grid.class).single();
+        assertThat(test(grid).size()).isEqualTo(5);
+
+        TextField persona = $view(TextField.class).withCaption("Autor o componente").single();
+        test(persona).setValue("vega");
+        assertThat(test(grid).size()).isEqualTo(3);
+
+        Agrupacion primera = (Agrupacion) test(grid).getRow(0);
+        navigate(FichaHistoricaView.class, primera.getId());
+        assertThat($view(H2.class).single().getText()).isEqualTo(primera.getNombre());
+        assertThat($view(Details.class).exists()).isTrue();
+    }
+
+    @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
+    void secretariaCatalogaElArchivo() {
+        navigate(CatalogacionView.class);
+        Grid<?> grid = $view(Grid.class).single();
+        assertThat(test(grid).size()).isEqualTo(3);
+        for (String accion : new String[]{"Premio", "Personas", "Repertorio"}) {
+            $(Button.class, test(grid).getCellComponent(0, 4)).withText(accion).single().click();
+            Dialog dialogo = $(Dialog.class).single();
+            dialogo.close();
+            roundTrip();
+        }
     }
 
     private void pulsar(Component boton) {

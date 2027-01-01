@@ -58,6 +58,15 @@ public class Agrupacion {
 
     private Integer ordenActuacion;
 
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private Premio premio;
+
+    // Catalogada por Secretaría en una edición antigua, sin pasar por la inscripción.
+    // Sus datos pueden estar incompletos, así que no se le exigen los límites de RN-06.
+    @Column(nullable = false)
+    private boolean historica = false;
+
     @OneToMany(mappedBy = "agrupacion", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Participante> participantes = new ArrayList<>();
 
@@ -112,6 +121,10 @@ public class Agrupacion {
     public void setPena(Pena pena) { this.pena = pena; }
     public Usuario getRepresentante() { return representante; }
     public void setRepresentante(Usuario representante) { this.representante = representante; }
+    public Premio getPremio() { return premio; }
+    public void setPremio(Premio premio) { this.premio = premio; }
+    public boolean isHistorica() { return historica; }
+    public void setHistorica(boolean historica) { this.historica = historica; }
     public Integer getOrdenActuacion() { return ordenActuacion; }
     public void setOrdenActuacion(Integer ordenActuacion) { this.ordenActuacion = ordenActuacion; }
     public List<Participante> getParticipantes() { return participantes; }

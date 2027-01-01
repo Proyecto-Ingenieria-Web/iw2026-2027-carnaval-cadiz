@@ -8,6 +8,6 @@ import java.util.Optional;
 
 public interface EdicionRepository extends JpaRepository<Edicion, Long> {
     Optional<Edicion> findByAnio(Integer anio);
-    List<Edicion> findByEstado(EstadoEdicion estado);
+    List<Edicion> findByEstadoOrderByAnioDesc(EstadoEdicion estado);
     List<Edicion> findAllByOrderByAnioDesc();
 }

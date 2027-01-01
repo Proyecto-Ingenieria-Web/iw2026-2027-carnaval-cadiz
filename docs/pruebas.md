@@ -25,7 +25,7 @@ En Windows se usa `.\mvnw.cmd`. No hace falta base de datos ni configuración pr
 
 `EsquemaMySqlIT` se omite en local salvo que `DB_URL`, `DB_USERNAME` y `DB_PASSWORD` apunten a un MySQL 8.4. Escribe datos de demostración, así que debe ser una base de datos desechable.
 
-GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio de `main`.
+GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio de `main`, y guarda el informe de cobertura como artefacto.
 
 ## 3. Inventario
 
@@ -34,18 +34,46 @@ GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio 
 | `ArchitectureTest` | 2 | Las vistas no usan repositorios; no hay ciclos entre paquetes |
 | `AgrupacionRepositoryTest` | 1 | Guardado en cascada y límites de modalidad |
 | `EdicionRepositoryTest` | 1 | Edición con fases por categoría y búsqueda de peñas |
-| `AgrupacionServiceTest` | 4 | Envío a revisión, propiedad, plazo y correcciones de Secretaría |
+| `AgrupacionServiceTest` | 5 | Envío, admisión y devolución de inscripciones, propiedad, plazo y correcciones de Secretaría |
 | `PuntuacionServiceTest` | 6 | Rango de las notas y cálculo de la media |
 | `SesionServiceTest` | 3 | Asignación, separación de categorías y fase obligatoria |
 | `SorteoServiceTest` | 1 | Posiciones únicas y ajuste manual |
 | `FiltroCuentaVigenteTest` | 3 | Revocación de la sesión al desactivar la cuenta o cambiar el rol |
 | `PuntuacionServiceIT` | 4 | Cierre de fase y publicación de puntuaciones |
 | `ArchivoServiceIT` | 11 | Filtros, paginación, visibilidad, enlaces no seguros y permisos del archivo |
+| `ConcurrenciaIT` | 2 | Dos personas modifican la misma agrupación a la vez |
+| `RendimientoConsultasIT` | 2 | El número de consultas no crece con el de filas |
 | `UsuarioServiceIT` | 10 | Alta, validación, permisos y cambio de contraseña |
 | `EsquemaMySqlIT` | 2 | Migración, datos de demostración, búsqueda en el archivo y letra de longitud máxima en MySQL |
 | `AccesoActuatorIT` | 2 | Estado público sin detalles; métricas solo para el Administrador |
 | `VistasIT` | 8 | Vistas principales con cada rol sobre los datos de demostración |
-| **Total** | **58** | Todas correctas a 1 de enero de 2027 |
+| **Total** | **63** | Todas correctas a 1 de enero de 2027 |
+
+### Cobertura
+
+JaCoCo mide la cobertura de todas las pruebas juntas en `./mvnw verify` y deja el informe en `target/site/jacoco/index.html`:
+
+| Paquete | Líneas | Ramas |
+| :--- | ---: | ---: |
+| Servicios | 89 % | 72 % |
+| Dominio | 82 % | 50 % |
+| Seguridad | 100 % | 83 % |
+| Configuración | 100 % | 71 % |
+| Vistas | 63 % | 38 % |
+| **Total** | 72 % | 55 % |
+
+La construcción falla si los servicios, donde están las reglas de negocio, bajan del 80 % de líneas. Las vistas tienen menos porque las pruebas las abren, pero no recorren todos sus diálogos; esa parte se comprueba a mano.
+
+### Rendimiento
+
+`RendimientoConsultasIT` comprueba que la tabla de inscripciones usa 2 consultas con 60 agrupaciones (antes, una más por cada fila). La búsqueda por nombre y autor en un archivo de 2000 agrupaciones, con una página de 50 resultados, dio estos tiempos en el ordenador de desarrollo:
+
+| Base de datos | Mediana | Percentil 95 |
+| :--- | ---: | ---: |
+| H2 | 25 ms | 52 ms |
+| MySQL 8.4 | 30 ms | 38 ms |
+
+Son 50 repeticiones de un solo usuario. No se ha hecho una prueba de carga con usuarios simultáneos.
 
 ## 4. Trazabilidad con las reglas de negocio
 
@@ -81,7 +109,7 @@ Realizadas por el equipo en el navegador, en local y con los datos de demostraci
 
 ## 7. Pendiente
 
-- Medir la cobertura con JaCoCo; todavía no hay un dato que publicar.
-- Probar el bloqueo optimista con dos modificaciones simultáneas.
+- Aumentar la cobertura de los diálogos de las vistas.
+- Hacer una prueba de carga con varios usuarios.
 - Ampliar las pruebas contra MySQL: las de reglas de negocio y vistas solo usan H2.
 - Automatizar un recorrido completo en un navegador real.

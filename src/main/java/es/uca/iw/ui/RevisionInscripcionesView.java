@@ -20,6 +20,7 @@ import jakarta.annotation.security.RolesAllowed;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.List;
+import java.util.Map;
 
 @Route(value = "revision", layout = MainLayout.class)
 @PageTitle("Revisión de Inscripciones | COAC")
@@ -30,6 +31,7 @@ public class RevisionInscripcionesView extends VerticalLayout {
     private final EdicionService edicionService;
     private final ComboBox<Edicion> selectorEdicion = new ComboBox<>("Edición");
     private final Grid<Agrupacion> grid = new Grid<>(Agrupacion.class, false);
+    private Map<Long, Long> componentesEnEscena = Map.of();
 
     public RevisionInscripcionesView(AgrupacionService agrupacionService, EdicionService edicionService) {
         this.agrupacionService = agrupacionService;
@@ -64,7 +66,7 @@ public class RevisionInscripcionesView extends VerticalLayout {
         grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
         grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
         grid.addColumn(a -> {
-            long enEscena = agrupacionService.contarComponentesEnEscena(a);
+            long enEscena = componentesEnEscena.getOrDefault(a.getId(), 0L);
             return enEscena + " (" + a.getModalidad().getMinComponentes() + "-" + a.getModalidad().getMaxComponentes() + ")";
         }).setHeader("En escena").setAutoWidth(true);
 
@@ -115,7 +117,9 @@ public class RevisionInscripcionesView extends VerticalLayout {
 
     private void refrescarGrid() {
         if (selectorEdicion.getValue() != null) {
-            grid.setItems(agrupacionService.listarPendientesDeRevision(selectorEdicion.getValue()));
+            List<Agrupacion> agrupaciones = agrupacionService.listarPendientesDeRevision(selectorEdicion.getValue());
+            componentesEnEscena = agrupacionService.contarComponentesEnEscena(agrupaciones);
+            grid.setItems(agrupaciones);
         } else {
             grid.setItems();
         }

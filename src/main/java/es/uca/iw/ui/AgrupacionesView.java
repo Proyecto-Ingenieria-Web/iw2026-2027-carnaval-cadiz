@@ -23,6 +23,7 @@ import jakarta.annotation.security.RolesAllowed;
 import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.List;
+import java.util.Map;
 
 @Route(value = "agrupaciones", layout = MainLayout.class)
 @PageTitle("Inscripción de Agrupaciones | COAC")
@@ -34,6 +35,7 @@ public class AgrupacionesView extends VerticalLayout {
     private final ComboBox<Edicion> selectorEdicion = new ComboBox<>("Edición");
     private final boolean esSecretaria;
     private final Grid<Agrupacion> grid = new Grid<>(Agrupacion.class, false);
+    private Map<Long, Long> componentesEnEscena = Map.of();
 
     public AgrupacionesView(AgrupacionService agrupacionService, EdicionService edicionService,
                             AuthenticationContext authenticationContext) {
@@ -129,7 +131,7 @@ public class AgrupacionesView extends VerticalLayout {
         grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
         grid.addColumn(a -> a.getPena() != null ? a.getPena().getNombre() : "—").setHeader("Peña").setAutoWidth(true);
         grid.addColumn(a -> {
-            long enEscena = agrupacionService.contarComponentesEnEscena(a);
+            long enEscena = componentesEnEscena.getOrDefault(a.getId(), 0L);
             return enEscena + " (" + a.getModalidad().getMinComponentes() + "-" + a.getModalidad().getMaxComponentes() + ")";
         }).setHeader("En escena").setAutoWidth(true);
         grid.addColumn(a -> a.getEstado().getEtiqueta()).setHeader("Estado").setAutoWidth(true);
@@ -273,7 +275,9 @@ public class AgrupacionesView extends VerticalLayout {
 
     private void refrescarGrid() {
         if (selectorEdicion.getValue() != null) {
-            grid.setItems(agrupacionService.listarGestionables(selectorEdicion.getValue()));
+            List<Agrupacion> agrupaciones = agrupacionService.listarGestionables(selectorEdicion.getValue());
+            componentesEnEscena = agrupacionService.contarComponentesEnEscena(agrupaciones);
+            grid.setItems(agrupaciones);
         } else {
             grid.setItems();
         }

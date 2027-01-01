@@ -25,6 +25,9 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioRepository usuarioRepository) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/images/**", "/line-awesome/**").permitAll()
+                // AWS comprueba el estado sin iniciar sesión; el resto de Actuator es solo del Administrador
+                .requestMatchers("/actuator/health").permitAll()
+                .requestMatchers("/actuator/**").hasRole("ADMINISTRADOR")
         );
         http.addFilterAfter(new FiltroCuentaVigente(usuarioRepository), SecurityContextHolderFilter.class);
         http.with(VaadinSecurityConfigurer.vaadin(), configurer ->

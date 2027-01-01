@@ -94,6 +94,13 @@ public class MainLayout extends AppLayout {
             nav.addItem(new SideNavItem("Panel del Jurado", JuradoView.class, VaadinIcon.STAR.create()));
         }
 
+        if (authenticationContext.hasRole("ADMINISTRADOR")) {
+            nav.addItem(new SideNavItem("Usuarios", UsuariosView.class, VaadinIcon.USERS.create()));
+        }
+        if (authenticationContext.isAuthenticated()) {
+            nav.addItem(new SideNavItem("Cambiar mi contraseña", CambiarClaveView.class, VaadinIcon.KEY.create()));
+        }
+
         Scroller scroller = new Scroller(nav);
         scroller.setClassName(LumoUtility.Padding.SMALL);
 

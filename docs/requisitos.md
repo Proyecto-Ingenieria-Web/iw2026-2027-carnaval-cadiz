@@ -25,8 +25,13 @@ Se definen los perfiles de usuario con control de acceso basado en roles (RBAC):
    - Gestionar cualquier inscripción y corregir sus datos tras el cierre del plazo; cada corrección queda registrada en el log.
    - Dar de alta peñas y asociarlas a las agrupaciones.
    - No puntúa: el panel del jurado es exclusivo del rol `JURADO`.
-4. **Miembro del Jurado (`JURADO`):**
+4. **Administrador (`ADMINISTRADOR`):**
+   - Crear cuentas, cambiar su nombre y rol, activarlas o desactivarlas y restablecer contraseñas (`/usuarios`).
+   - No gestiona el concurso ni puntúa. No puede desactivar su propia cuenta ni quitarse el rol.
+5. **Miembro del Jurado (`JURADO`):**
    - Registrar y modificar sus puntuaciones por agrupación y fase (`/jurado`) mientras la fase esté abierta.
+
+Cualquier usuario autenticado puede cambiar su propia contraseña (`/mi-clave`).
 
 ---
 
@@ -65,7 +70,11 @@ Se definen los perfiles de usuario con control de acceso basado en roles (RBAC):
 - **RF-10:** Panel de puntuación para miembros del jurado por fase y agrupación (presentación, pasodobles, cuplés, popurrí, tipo y observaciones) con control de concurrencia optimista (RN-09). *(Implementado)*
 - **RF-11:** Cálculo automático de la puntuación media por fase y cierre de fase por Secretaría, con publicación de los resultados de las eliminadas (RN-09). *(Implementado)*
 
-### Módulo 5: Archivo Histórico (Opcional / Trabajo futuro)
+### Módulo 5: Usuarios y permisos
+- **RF-14:** Gestión de cuentas por el Administrador: alta, modificación de nombre y rol, activación, desactivación y restablecimiento de contraseña. Las cuentas no se borran, para conservar las inscripciones y puntuaciones asociadas. *(Implementado)*
+- **RF-15:** Cambio de la propia contraseña, indicando la actual. *(Implementado)*
+
+### Módulo 6: Archivo Histórico (Opcional / Trabajo futuro)
 - **RF-12:** Buscador público del archivo histórico filtrable por edición, categoría, modalidad, agrupación, peña o autor. *(Opcional)*
 - **RF-13:** Catalogación de material histórico, letras y enlaces externos multimedia. *(Opcional)*
 
@@ -75,5 +84,5 @@ Se definen los perfiles de usuario con control de acceso basado en roles (RBAC):
 
 - **RNF-01 (Stack Tecnológico):** Aplicación monolítica desarrollada en Java 21, Spring Boot 4 y Vaadin 25 (tema Lumo), gestionada con Maven.
 - **RNF-02 (Persistencia):** Uso de Spring Data JPA con base de datos en memoria H2 para desarrollo/pruebas y compatibilidad con MySQL 8.4 para despliegue.
-- **RNF-03 (Seguridad y Privacidad):** Autenticación y autorización mediante Spring Security integrada con Vaadin. Garantía estricta de no exposición de DNI ni datos de contacto en vistas públicas (RN-05). La clave de los usuarios iniciales se define con la variable de entorno `COAC_CLAVE_INICIAL` (obligatoria en producción); los datos de demostración se activan con `COAC_DEMO`.
+- **RNF-03 (Seguridad y Privacidad):** Autenticación y autorización mediante Spring Security integrada con Vaadin. Garantía estricta de no exposición de DNI ni datos de contacto en vistas públicas (RN-05). Al desactivar una cuenta o cambiar su rol, la sesión abierta se cierra en la siguiente petición. En producción solo se crea la cuenta `admin`. La clave de los usuarios iniciales se define con la variable de entorno `COAC_CLAVE_INICIAL` (obligatoria en producción); los datos de demostración se activan con `COAC_DEMO`.
 - **RNF-04 (Accesibilidad y Usabilidad):** Interfaz web adaptable a escritorio y dispositivos móviles, con etiquetas `aria-label`, tooltips, estados vacíos en tablas, validación visible de campos obligatorios y acceso directo al Portal Público desde la ruta raíz (`/`).

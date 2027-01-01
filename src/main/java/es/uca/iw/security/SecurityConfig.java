@@ -1,6 +1,7 @@
 package es.uca.iw.security;
 
 import com.vaadin.flow.spring.security.VaadinSecurityConfigurer;
+import es.uca.iw.repository.UsuarioRepository;
 import es.uca.iw.ui.LoginView;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,6 +10,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 
 @EnableWebSecurity
 @Configuration
@@ -20,10 +22,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, UsuarioRepository usuarioRepository) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/images/**", "/line-awesome/**").permitAll()
         );
+        http.addFilterAfter(new FiltroCuentaVigente(usuarioRepository), SecurityContextHolderFilter.class);
         http.with(VaadinSecurityConfigurer.vaadin(), configurer ->
                 configurer.loginView(LoginView.class)
         );

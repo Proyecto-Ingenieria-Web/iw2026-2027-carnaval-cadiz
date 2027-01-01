@@ -13,6 +13,9 @@ public class Usuario {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @NotBlank
     @Column(nullable = false, unique = true, length = 60)
     private String username;
@@ -43,6 +46,7 @@ public class Usuario {
     }
 
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
     public String getPasswordHash() { return passwordHash; }

@@ -88,6 +88,18 @@ class VistasIT extends SpringBrowserlessTest {
         assertThat($(Dialog.class).exists()).isTrue();
     }
 
+    @Test
+    @WithMockUser(username = "admin", roles = "ADMINISTRADOR")
+    void elAdministradorGestionaLasCuentas() {
+        navigate(CambiarClaveView.class);
+        navigate(UsuariosView.class);
+        Grid<?> grid = $view(Grid.class).single();
+        assertThat(test(grid).size()).isEqualTo(4);
+        $view(Button.class).withText("Nuevo usuario").single().click();
+        $(Button.class).withText("Guardar").single().click();
+        assertThat($(Dialog.class).exists()).as("los datos no válidos no cierran el diálogo").isTrue();
+    }
+
     private void pulsar(Component boton) {
         ((Button) boton).click();
     }

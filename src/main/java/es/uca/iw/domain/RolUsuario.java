@@ -1,6 +1,7 @@
 package es.uca.iw.domain;
 
 public enum RolUsuario {
+    ADMINISTRADOR("Administrador"),
     SECRETARIA("Secretaría"),
     REPRESENTANTE("Representante Legal"),
     JURADO("Jurado");

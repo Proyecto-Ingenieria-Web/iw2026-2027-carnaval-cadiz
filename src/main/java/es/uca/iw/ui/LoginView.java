@@ -1,7 +1,6 @@
 package es.uca.iw.ui;
 
 import com.vaadin.flow.component.html.H1;
-import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.login.LoginForm;
 import com.vaadin.flow.component.login.LoginI18n;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -41,14 +40,9 @@ public class LoginView extends VerticalLayout implements BeforeEnterObserver {
         login.setForgotPasswordButtonVisible(false);
         login.setAction("login");
 
-        Paragraph ayuda = new Paragraph("Usuarios demo: secretaria / secretaria · rep / rep · jurado / jurado");
-        ayuda.getStyle().set("color", "var(--lumo-secondary-text-color)");
-        ayuda.getStyle().set("font-size", "var(--lumo-font-size-s)");
-
         add(
                 new H1("COAC · Acceso"),
-                login,
-                ayuda
+                login
         );
     }
 

@@ -4,7 +4,9 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 @Entity
 @Table(name = "fases", uniqueConstraints = {
@@ -15,6 +17,9 @@ public class Fase {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Version
+    private Long version;
 
     @NotBlank
     @Column(nullable = false, length = 80)
@@ -40,6 +45,15 @@ public class Fase {
     @JoinColumn(name = "edicion_id", nullable = false)
     private Edicion edicion;
 
+    // Agrupaciones que pasan a la fase siguiente; se fijan al cerrar la fase
+    @ManyToMany
+    @JoinTable(
+            name = "fase_clasificadas",
+            joinColumns = @JoinColumn(name = "fase_id"),
+            inverseJoinColumns = @JoinColumn(name = "agrupacion_id")
+    )
+    private Set<Agrupacion> clasificadas = new HashSet<>();
+
     public Fase() {
     }
 
@@ -50,7 +64,16 @@ public class Fase {
         this.conCriba = conCriba;
     }
 
+    public void cerrar(Set<Agrupacion> agrupacionesClasificadas) {
+        if (cerrada) {
+            throw new IllegalStateException("La fase " + nombre + " ya está cerrada.");
+        }
+        clasificadas.addAll(agrupacionesClasificadas);
+        cerrada = true;
+    }
+
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public Integer getOrden() { return orden; }
@@ -60,7 +83,7 @@ public class Fase {
     public boolean isConCriba() { return conCriba; }
     public void setConCriba(boolean conCriba) { this.conCriba = conCriba; }
     public boolean isCerrada() { return cerrada; }
-    public void setCerrada(boolean cerrada) { this.cerrada = cerrada; }
+    public Set<Agrupacion> getClasificadas() { return clasificadas; }
     public Edicion getEdicion() { return edicion; }
     public void setEdicion(Edicion edicion) { this.edicion = edicion; }
 
@@ -68,11 +91,11 @@ public class Fase {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Fase fase)) return false;
-        return id != null && Objects.equals(id, fase.id);
+        return id != null && Objects.equals(id, fase.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Fase.class.hashCode();
     }
 }

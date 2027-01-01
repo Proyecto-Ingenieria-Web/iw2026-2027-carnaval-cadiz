@@ -1,6 +1,8 @@
 package es.uca.iw.repository;
 
 import es.uca.iw.domain.Agrupacion;
+import es.uca.iw.domain.Categoria;
+import es.uca.iw.domain.Edicion;
 import es.uca.iw.domain.Fase;
 import es.uca.iw.domain.Puntuacion;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -20,4 +22,6 @@ public interface PuntuacionRepository extends JpaRepository<Puntuacion, Long> {
 
     @EntityGraph(attributePaths = {"agrupacion", "fase"})
     List<Puntuacion> findByFase(Fase fase);
+
+    List<Puntuacion> findByFaseEdicionAndFaseCategoria(Edicion edicion, Categoria categoria);
 }

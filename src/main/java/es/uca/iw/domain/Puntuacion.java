@@ -19,6 +19,9 @@ public class Puntuacion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "agrupacion_id", nullable = false)
     private Agrupacion agrupacion;
@@ -74,6 +77,7 @@ public class Puntuacion {
     }
 
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public Agrupacion getAgrupacion() { return agrupacion; }
     public void setAgrupacion(Agrupacion agrupacion) { this.agrupacion = agrupacion; }
     public Fase getFase() { return fase; }
@@ -101,11 +105,11 @@ public class Puntuacion {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Puntuacion that)) return false;
-        return id != null && Objects.equals(id, that.id);
+        return id != null && Objects.equals(id, that.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Puntuacion.class.hashCode();
     }
 }

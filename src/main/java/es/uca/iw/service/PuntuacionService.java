@@ -4,36 +4,44 @@ import es.uca.iw.domain.Agrupacion;
 import es.uca.iw.domain.Modalidad;
 import es.uca.iw.domain.Fase;
 import es.uca.iw.domain.Puntuacion;
+import es.uca.iw.repository.FaseRepository;
 import es.uca.iw.repository.PuntuacionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
+@Transactional(readOnly = true)
 public class PuntuacionService {
 
     private final PuntuacionRepository puntuacionRepository;
+    private final FaseRepository faseRepository;
+    private final FaseService faseService;
+    private final Clock reloj;
 
-    public PuntuacionService(PuntuacionRepository puntuacionRepository) {
+    public PuntuacionService(PuntuacionRepository puntuacionRepository,
+                             FaseRepository faseRepository,
+                             FaseService faseService,
+                             Clock reloj) {
         this.puntuacionRepository = puntuacionRepository;
+        this.faseRepository = faseRepository;
+        this.faseService = faseService;
+        this.reloj = reloj;
     }
 
-    @Transactional(readOnly = true)
     public Optional<Puntuacion> buscarPorAgrupacionFaseYJurado(Agrupacion agrupacion, Fase fase, String juradoUsername) {
         return puntuacionRepository.findByAgrupacionAndFaseAndJuradoUsername(agrupacion, fase, juradoUsername);
     }
 
-    @Transactional(readOnly = true)
     public List<Puntuacion> listarPorFaseYJurado(Fase fase, String juradoUsername) {
         return puntuacionRepository.findByFaseAndJuradoUsername(fase, juradoUsername);
-    }
-
-    @Transactional(readOnly = true)
-    public List<Puntuacion> listarPublicadasPorFase(Fase fase) {
-        return puntuacionRepository.findByFaseAndPublicadaTrue(fase);
     }
 
     @Transactional
@@ -49,6 +57,15 @@ public class PuntuacionService {
         validarRango("Popurrí", popurri);
         validarRango("Tipo", tipo);
 
+        Fase faseActual = faseRepository.findById(fase.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Fase no encontrada"));
+        if (faseActual.isCerrada()) {
+            throw new IllegalStateException("La fase está cerrada: sus puntuaciones ya no se pueden modificar.");
+        }
+        if (!faseService.listarParticipantes(faseActual).contains(agrupacion)) {
+            throw new IllegalStateException("La agrupación no participa en esta fase.");
+        }
+
         Puntuacion p = puntuacionRepository
                 .findByAgrupacionAndFaseAndJuradoUsername(agrupacion, fase, juradoUsername)
                 .orElseGet(() -> new Puntuacion(agrupacion, fase, juradoUsername));
@@ -59,7 +76,7 @@ public class PuntuacionService {
         p.setPopurri(popurri);
         p.setTipo(tipo);
         p.setObservaciones(observaciones != null ? observaciones.trim() : null);
-        p.setFechaActualizacion(LocalDateTime.now());
+        p.setFechaActualizacion(LocalDateTime.now(reloj));
 
         return puntuacionRepository.save(p);
     }
@@ -70,37 +87,33 @@ public class PuntuacionService {
         }
     }
 
-    @Transactional(readOnly = true)
-    public List<Puntuacion> listarPorFase(Fase fase) {
-        return puntuacionRepository.findByFase(fase);
-    }
-
-    @Transactional
-    public int cambiarPublicacionFase(Fase fase, boolean publicada) {
-        List<Puntuacion> puntuaciones = puntuacionRepository.findByFase(fase);
-        for (Puntuacion p : puntuaciones) {
-            p.setPublicada(publicada);
-        }
-        puntuacionRepository.saveAll(puntuaciones);
-        return puntuaciones.size();
-    }
-
-    @Transactional(readOnly = true)
     public List<FilaClasificacion> obtenerClasificacionPublicada(Fase fase, Modalidad modalidad) {
-        List<Puntuacion> publicadas = puntuacionRepository.findByFaseAndPublicadaTrue(fase);
-        return publicadas.stream()
+        return puntuacionRepository.findByFaseAndPublicadaTrue(fase).stream()
                 .filter(p -> modalidad == null || p.getAgrupacion().getModalidad() == modalidad)
-                .collect(java.util.stream.Collectors.groupingBy(Puntuacion::getAgrupacion))
+                .collect(Collectors.groupingBy(Puntuacion::getAgrupacion))
                 .entrySet().stream()
-                .map(entry -> {
-                    Agrupacion ag = entry.getKey();
-                    List<Puntuacion> notas = entry.getValue();
-                    double media = notas.stream().mapToDouble(Puntuacion::getTotal).average().orElse(0.0);
-                    double totalRedondeado = Math.round(media * 100.0) / 100.0;
-                    return new FilaClasificacion(ag, totalRedondeado, notas.size());
-                })
-                .sorted(java.util.Comparator.comparingDouble(FilaClasificacion::puntuacionMedia).reversed())
+                .map(entry -> crearFila(entry.getKey(), entry.getValue()))
+                .sorted(Comparator.comparingDouble(FilaClasificacion::puntuacionMedia).reversed())
                 .toList();
+    }
+
+    /**
+     * Resultado provisional de todas las participantes, incluidas las no puntuadas. Es información
+     * reservada: solo lo usa Secretaría para decidir quién pasa de fase.
+     */
+    public List<FilaClasificacion> obtenerResultadoProvisional(Fase fase) {
+        Map<Agrupacion, List<Puntuacion>> notas = puntuacionRepository.findByFase(fase).stream()
+                .collect(Collectors.groupingBy(Puntuacion::getAgrupacion));
+        return faseService.listarParticipantes(fase).stream()
+                .map(a -> crearFila(a, notas.getOrDefault(a, List.of())))
+                .sorted(Comparator.comparing((FilaClasificacion f) -> f.agrupacion().getModalidad())
+                        .thenComparing(Comparator.comparingDouble(FilaClasificacion::puntuacionMedia).reversed()))
+                .toList();
+    }
+
+    private FilaClasificacion crearFila(Agrupacion agrupacion, List<Puntuacion> notas) {
+        double media = notas.stream().mapToDouble(Puntuacion::getTotal).average().orElse(0.0);
+        return new FilaClasificacion(agrupacion, Math.round(media * 100.0) / 100.0, notas.size());
     }
 
     public record FilaClasificacion(Agrupacion agrupacion, double puntuacionMedia, int numJurados) {

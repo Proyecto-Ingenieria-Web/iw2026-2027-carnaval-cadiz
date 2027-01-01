@@ -42,11 +42,11 @@ public class Pena {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Pena pena)) return false;
-        return id != null && Objects.equals(id, pena.id);
+        return id != null && Objects.equals(id, pena.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Pena.class.hashCode();
     }
 }

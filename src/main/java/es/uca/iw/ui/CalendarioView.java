@@ -63,7 +63,8 @@ public class CalendarioView extends VerticalLayout {
         grid.addColumn(Sesion::getNombre).setHeader("Sesión").setAutoWidth(true);
         grid.addColumn(s -> s.getFecha().toString()).setHeader("Fecha").setSortable(true).setAutoWidth(true);
         grid.addColumn(s -> s.getHora().toString()).setHeader("Hora").setAutoWidth(true);
-        grid.addColumn(s -> s.getFase() != null ? s.getFase().getNombre() : "General").setHeader("Fase").setAutoWidth(true);
+        grid.addColumn(s -> s.getFase() != null
+                ? s.getFase().getNombre() + " (" + s.getFase().getCategoria().getEtiqueta() + ")" : "General").setHeader("Fase").setAutoWidth(true);
         grid.addColumn(s -> s.getAgrupaciones().size() + " actuaciones").setHeader("Programa").setAutoWidth(true);
 
         grid.addComponentColumn(sesion -> {

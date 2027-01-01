@@ -12,15 +12,18 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.EmailField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.spring.security.AuthenticationContext;
 import es.uca.iw.domain.*;
 import es.uca.iw.service.AgrupacionService;
 import es.uca.iw.service.EdicionService;
 import jakarta.annotation.security.RolesAllowed;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.List;
 
@@ -32,12 +35,14 @@ public class AgrupacionesView extends VerticalLayout {
     private final AgrupacionService agrupacionService;
     private final EdicionService edicionService;
     private final ComboBox<Edicion> selectorEdicion = new ComboBox<>("Edición");
-    private final ComboBox<Pena> comboPena = new ComboBox<>("Peña (opcional)");
+    private final boolean esSecretaria;
     private final Grid<Agrupacion> grid = new Grid<>(Agrupacion.class, false);
 
-    public AgrupacionesView(AgrupacionService agrupacionService, EdicionService edicionService) {
+    public AgrupacionesView(AgrupacionService agrupacionService, EdicionService edicionService,
+                            AuthenticationContext authenticationContext) {
         this.agrupacionService = agrupacionService;
         this.edicionService = edicionService;
+        this.esSecretaria = authenticationContext.hasRole("SECRETARIA");
         setSizeFull();
 
         add(new H2("Inscripción de Agrupaciones"));
@@ -68,53 +73,53 @@ public class AgrupacionesView extends VerticalLayout {
         localidad.setRequiredIndicatorVisible(true);
         localidad.setErrorMessage("La localidad es obligatoria");
 
-        ComboBox<Categoria> categoria = new ComboBox<>("Categoría", Categoria.values());
-        categoria.setItemLabelGenerator(Categoria::getEtiqueta);
-        categoria.setValue(Categoria.ADULTOS);
-        categoria.setRequiredIndicatorVisible(true);
-
-        ComboBox<Modalidad> modalidad = new ComboBox<>("Modalidad", Modalidad.values());
-        modalidad.setItemLabelGenerator(m -> m.getEtiqueta() + " (" + m.getMinComponentes() + "-" + m.getMaxComponentes() + ")");
-        modalidad.setValue(Modalidad.CHIRIGOTA);
-        modalidad.setRequiredIndicatorVisible(true);
-
-        refrescarPenas();
-        comboPena.setItemLabelGenerator(Pena::getNombre);
-        comboPena.setPlaceholder("Sin peña");
-        comboPena.setClearButtonVisible(true);
-
-        Button nuevaPena = new Button(VaadinIcon.PLUS.create(), e -> abrirDialogoNuevaPena());
-        nuevaPena.setTooltipText("Dar de alta una nueva peña");
-        nuevaPena.setAriaLabel("Dar de alta una nueva peña");
+        ComboBox<Categoria> categoria = crearSelectorCategoria(Categoria.ADULTOS);
+        ComboBox<Modalidad> modalidad = crearSelectorModalidad(Modalidad.CHIRIGOTA);
 
         Button inscribir = new Button("Inscribir Agrupación", e -> {
             Edicion ed = selectorEdicion.getValue();
-            if (ed == null || nombre.isEmpty() || localidad.isEmpty()) {
-                Notification.show("Selecciona edición e indica nombre y localidad")
+            if (ed == null || nombre.getValue().isBlank() || localidad.getValue().isBlank()
+                    || categoria.isEmpty() || modalidad.isEmpty()) {
+                Notification.show("Selecciona edición e indica nombre, localidad, categoría y modalidad")
                         .addThemeVariants(NotificationVariant.LUMO_ERROR);
                 return;
             }
             try {
-                Agrupacion ag = new Agrupacion(nombre.getValue(), localidad.getValue(),
+                Agrupacion ag = new Agrupacion(nombre.getValue().trim(), localidad.getValue().trim(),
                         categoria.getValue(), modalidad.getValue(), ed);
-                ag.setPena(comboPena.getValue());
                 agrupacionService.guardarAgrupacion(ag);
                 nombre.clear();
                 localidad.clear();
                 refrescarGrid();
                 Notification.show("Agrupación inscrita en borrador").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
-            } catch (IllegalStateException ex) {
-                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            } catch (IllegalStateException | IllegalArgumentException | OptimisticLockingFailureException ex) {
+                avisarError(ex.getMessage());
             }
         });
         inscribir.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        FlexLayout form = new FlexLayout(nombre, localidad, categoria, modalidad, comboPena, nuevaPena, inscribir);
+        FlexLayout form = new FlexLayout(nombre, localidad, categoria, modalidad, inscribir);
         form.setFlexWrap(FlexLayout.FlexWrap.WRAP);
         form.getStyle().set("gap", "var(--lumo-space-m)");
         form.setAlignItems(Alignment.BASELINE);
         form.setWidthFull();
         return form;
+    }
+
+    private ComboBox<Categoria> crearSelectorCategoria(Categoria inicial) {
+        ComboBox<Categoria> categoria = new ComboBox<>("Categoría", Categoria.values());
+        categoria.setItemLabelGenerator(Categoria::getEtiqueta);
+        categoria.setValue(inicial);
+        categoria.setRequiredIndicatorVisible(true);
+        return categoria;
+    }
+
+    private ComboBox<Modalidad> crearSelectorModalidad(Modalidad inicial) {
+        ComboBox<Modalidad> modalidad = new ComboBox<>("Modalidad", Modalidad.values());
+        modalidad.setItemLabelGenerator(m -> m.getEtiqueta() + " (" + m.getMinComponentes() + "-" + m.getMaxComponentes() + ")");
+        modalidad.setValue(inicial);
+        modalidad.setRequiredIndicatorVisible(true);
+        return modalidad;
     }
 
     private void configurarGrid() {
@@ -138,11 +143,97 @@ public class AgrupacionesView extends VerticalLayout {
             btn.addThemeVariants(ButtonVariant.LUMO_SMALL);
             btn.setAriaLabel("Gestionar participantes de " + ag.getNombre());
             btn.setTooltipText("Ver, añadir o quitar integrantes");
-            return btn;
+
+            Button editar = new Button("Editar", VaadinIcon.EDIT.create(), e -> abrirDialogoEdicion(ag));
+            editar.addThemeVariants(ButtonVariant.LUMO_SMALL);
+            editar.setAriaLabel("Editar los datos de " + ag.getNombre());
+            editar.setTooltipText("Cambiar nombre, localidad, categoría o modalidad");
+
+            HorizontalLayout acciones = new HorizontalLayout(editar, btn);
+            if (esSecretaria) {
+                Button pena = new Button("Peña", VaadinIcon.LINK.create(), e -> abrirDialogoPena(ag));
+                pena.addThemeVariants(ButtonVariant.LUMO_SMALL);
+                pena.setAriaLabel("Asociar una peña a " + ag.getNombre());
+                pena.setTooltipText("Asociar la agrupación a una peña (opcional)");
+                acciones.add(pena);
+            }
+            return acciones;
         }).setHeader("Ficha").setAutoWidth(true).setFlexGrow(0);
     }
 
-    private void abrirDialogoNuevaPena() {
+    private void abrirDialogoEdicion(Agrupacion agrupacion) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Editar · " + agrupacion.getNombre());
+
+        TextField nombre = new TextField("Nombre de la agrupación");
+        nombre.setValue(agrupacion.getNombre());
+        nombre.setRequiredIndicatorVisible(true);
+        TextField localidad = new TextField("Localidad");
+        localidad.setValue(agrupacion.getLocalidad());
+        localidad.setRequiredIndicatorVisible(true);
+        ComboBox<Categoria> categoria = crearSelectorCategoria(agrupacion.getCategoria());
+        ComboBox<Modalidad> modalidad = crearSelectorModalidad(agrupacion.getModalidad());
+
+        Button guardar = new Button("Guardar", e -> {
+            if (nombre.getValue().isBlank() || localidad.getValue().isBlank()
+                    || categoria.isEmpty() || modalidad.isEmpty()) {
+                avisarError("Completa todos los campos obligatorios");
+                return;
+            }
+            try {
+                agrupacionService.actualizarDatos(agrupacion.getId(), agrupacion.getVersion(),
+                        nombre.getValue().trim(), localidad.getValue().trim(),
+                        categoria.getValue(), modalidad.getValue());
+                dialog.close();
+                refrescarGrid();
+                Notification.show("Agrupación actualizada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (OptimisticLockingFailureException ex) {
+                dialog.close();
+                refrescarGrid();
+                avisarError("Otro usuario ha modificado la agrupación. Revisa los datos e inténtalo de nuevo.");
+            } catch (IllegalStateException | IllegalArgumentException ex) {
+                avisarError(ex.getMessage());
+            }
+        });
+        guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        dialog.add(new VerticalLayout(nombre, localidad, categoria, modalidad));
+        dialog.getFooter().add(new Button("Cancelar", e -> dialog.close()), guardar);
+        dialog.open();
+    }
+
+    private void abrirDialogoPena(Agrupacion agrupacion) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Peña · " + agrupacion.getNombre());
+
+        ComboBox<Pena> pena = new ComboBox<>("Peña (opcional)", agrupacionService.listarPenas());
+        pena.setItemLabelGenerator(Pena::getNombre);
+        pena.setPlaceholder("Sin peña");
+        pena.setClearButtonVisible(true);
+        pena.setValue(agrupacion.getPena());
+        pena.setWidthFull();
+
+        Button nueva = new Button("Nueva peña", VaadinIcon.PLUS.create(), e -> abrirDialogoNuevaPena(pena));
+        nueva.setTooltipText("Dar de alta una nueva peña");
+
+        Button guardar = new Button("Guardar", e -> {
+            try {
+                agrupacionService.asignarPena(agrupacion.getId(), pena.getValue());
+                dialog.close();
+                refrescarGrid();
+                Notification.show("Peña actualizada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (IllegalStateException | IllegalArgumentException | OptimisticLockingFailureException ex) {
+                avisarError(ex.getMessage());
+            }
+        });
+        guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        dialog.add(new VerticalLayout(pena, nueva));
+        dialog.getFooter().add(new Button("Cancelar", e -> dialog.close()), guardar);
+        dialog.open();
+    }
+
+    private void abrirDialogoNuevaPena(ComboBox<Pena> destino) {
         Dialog dialog = new Dialog();
         dialog.setHeaderTitle("Alta rápida de Peña");
 
@@ -156,15 +247,20 @@ public class AgrupacionesView extends VerticalLayout {
         localidad.setWidthFull();
 
         Button guardar = new Button("Guardar", e -> {
-            if (nombre.isEmpty() || localidad.isEmpty()) {
+            if (nombre.getValue().isBlank() || localidad.getValue().isBlank()) {
                 Notification.show("Completa nombre y localidad").addThemeVariants(NotificationVariant.LUMO_ERROR);
                 return;
             }
-            Pena guardada = agrupacionService.guardarPena(new Pena(nombre.getValue(), localidad.getValue()));
-            refrescarPenas();
-            comboPena.setValue(guardada);
-            dialog.close();
-            Notification.show("Peña creada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            try {
+                Pena guardada = agrupacionService.guardarPena(
+                        new Pena(nombre.getValue().trim(), localidad.getValue().trim()));
+                destino.setItems(agrupacionService.listarPenas());
+                destino.setValue(guardada);
+                dialog.close();
+                Notification.show("Peña creada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (IllegalStateException ex) {
+                avisarError(ex.getMessage());
+            }
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
@@ -211,8 +307,8 @@ public class AgrupacionesView extends VerticalLayout {
                 try {
                     agrupacionService.eliminarParticipante(agrupacion.getId(), p);
                     refrescar.run();
-                } catch (IllegalStateException ex) {
-                    Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+                } catch (IllegalStateException | IllegalArgumentException | OptimisticLockingFailureException ex) {
+                    avisarError(ex.getMessage());
                 }
             });
             borrar.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_TERTIARY_INLINE);
@@ -234,7 +330,7 @@ public class AgrupacionesView extends VerticalLayout {
         email.setErrorMessage("Introduce un correo válido");
 
         Button addBtn = new Button("Añadir", e -> {
-            if (nombre.isEmpty() || apellidos.isEmpty() || rol.getValue() == null) {
+            if (nombre.getValue().isBlank() || apellidos.getValue().isBlank() || rol.getValue() == null) {
                 Notification.show("Nombre, apellidos y rol son obligatorios").addThemeVariants(NotificationVariant.LUMO_ERROR);
                 return;
             }
@@ -248,8 +344,8 @@ public class AgrupacionesView extends VerticalLayout {
                 dni.clear();
                 email.clear();
                 refrescar.run();
-            } catch (IllegalStateException ex) {
-                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            } catch (IllegalStateException | IllegalArgumentException | OptimisticLockingFailureException ex) {
+                avisarError(ex.getMessage());
             }
         });
         addBtn.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -267,8 +363,8 @@ public class AgrupacionesView extends VerticalLayout {
                 dialog.close();
                 Notification.show("Agrupación enviada a revisión de Secretaría")
                         .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
-            } catch (IllegalStateException ex) {
-                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            } catch (IllegalStateException | IllegalArgumentException | OptimisticLockingFailureException ex) {
+                avisarError(ex.getMessage());
             }
         });
         enviarRevision.addThemeVariants(ButtonVariant.LUMO_SUCCESS, ButtonVariant.LUMO_PRIMARY);
@@ -281,13 +377,13 @@ public class AgrupacionesView extends VerticalLayout {
         dialog.open();
     }
 
-    private void refrescarPenas() {
-        comboPena.setItems(agrupacionService.listarPenas());
+    private void avisarError(String mensaje) {
+        Notification.show(mensaje).addThemeVariants(NotificationVariant.LUMO_ERROR);
     }
 
     private void refrescarGrid() {
         if (selectorEdicion.getValue() != null) {
-            grid.setItems(agrupacionService.listarPorEdicion(selectorEdicion.getValue()));
+            grid.setItems(agrupacionService.listarGestionables(selectorEdicion.getValue()));
         } else {
             grid.setItems();
         }

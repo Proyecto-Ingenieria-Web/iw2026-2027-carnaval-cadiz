@@ -90,7 +90,7 @@ public class MainLayout extends AppLayout {
         if (authenticationContext.hasRole("REPRESENTANTE") || authenticationContext.hasRole("SECRETARIA")) {
             nav.addItem(new SideNavItem("Inscripción Agrupaciones", AgrupacionesView.class, VaadinIcon.GROUP.create()));
         }
-        if (authenticationContext.hasRole("JURADO") || authenticationContext.hasRole("SECRETARIA")) {
+        if (authenticationContext.hasRole("JURADO")) {
             nav.addItem(new SideNavItem("Panel del Jurado", JuradoView.class, VaadinIcon.STAR.create()));
         }
 

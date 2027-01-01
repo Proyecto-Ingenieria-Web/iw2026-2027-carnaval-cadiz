@@ -17,6 +17,9 @@ public class Sesion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @NotBlank
     @Column(nullable = false, length = 150)
     private String nombre;
@@ -29,15 +32,15 @@ public class Sesion {
     @Column(nullable = false)
     private LocalTime hora;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "edicion_id", nullable = false)
     private Edicion edicion;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "fase_id")
     private Fase fase;
 
-    @ManyToMany(fetch = FetchType.EAGER)
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "sesion_agrupaciones",
             joinColumns = @JoinColumn(name = "sesion_id"),
@@ -57,6 +60,7 @@ public class Sesion {
     }
 
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public LocalDate getFecha() { return fecha; }
@@ -74,11 +78,11 @@ public class Sesion {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Sesion that)) return false;
-        return id != null && Objects.equals(id, that.id);
+        return id != null && Objects.equals(id, that.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Sesion.class.hashCode();
     }
 }

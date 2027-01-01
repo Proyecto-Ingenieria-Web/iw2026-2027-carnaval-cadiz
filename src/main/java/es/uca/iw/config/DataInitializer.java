@@ -7,6 +7,9 @@ import es.uca.iw.repository.PenaRepository;
 import es.uca.iw.repository.SesionRepository;
 import es.uca.iw.repository.UsuarioRepository;
 import es.uca.iw.service.EdicionService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,9 +17,22 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.UUID;
 
+/**
+ * Crea los usuarios iniciales y, si {@code coac.demo.activo} es verdadero, los datos de demostración.
+ * La clave inicial nunca está en el repositorio: se toma de la variable de entorno COAC_CLAVE_INICIAL.
+ */
 @Configuration
 public class DataInitializer {
+
+    private static final Logger LOG = LoggerFactory.getLogger(DataInitializer.class);
+
+    private static final List<String> NOMBRES = List.of(
+            "Carlos", "Antonio", "Luis", "Miguel Ángel", "Javier", "Sofía", "David", "Manuel", "Raúl", "Marta");
+    private static final List<String> APELLIDOS = List.of(
+            "Ruiz Díaz", "Martín Soto", "García Vela", "Torres Gil", "López Cano", "Herrera Mora", "Ortega León");
 
     @Bean
     CommandLineRunner initData(UsuarioRepository usuarioRepository,
@@ -25,109 +41,76 @@ public class DataInitializer {
                                PenaRepository penaRepository,
                                AgrupacionRepository agrupacionRepository,
                                SesionRepository sesionRepository,
-                               PasswordEncoder encoder) {
+                               PasswordEncoder encoder,
+                               @Value("${coac.clave-inicial:}") String claveInicial,
+                               @Value("${coac.demo.activo:false}") boolean demoActiva) {
         return args -> {
             if (usuarioRepository.count() == 0) {
-                usuarioRepository.save(new Usuario("secretaria", encoder.encode("secretaria"), "Secretaría COAC", RolUsuario.SECRETARIA));
-                usuarioRepository.save(new Usuario("rep", encoder.encode("rep"), "Representante Legal", RolUsuario.REPRESENTANTE));
-                usuarioRepository.save(new Usuario("jurado", encoder.encode("jurado"), "Miembro del Jurado", RolUsuario.JURADO));
+                crearUsuarios(usuarioRepository, encoder, claveInicial, demoActiva);
             }
-            if (edicionRepository.count() == 0) {
+            if (demoActiva && edicionRepository.count() == 0) {
                 Edicion coac = new Edicion(2027, "COAC 2027");
                 coac.setEstado(EstadoEdicion.INSCRIPCION_ABIERTA);
                 coac = edicionService.guardarEdicion(coac);
                 edicionService.crearFasesEstandar(coac.getId());
-            }
-            if (penaRepository.count() == 0) {
-                penaRepository.save(new Pena("Peña La Estrella", "Cádiz"));
-                penaRepository.save(new Pena("Peña El Erizo", "Cádiz"));
-                penaRepository.save(new Pena("Peña La Perla", "Cádiz"));
-            }
-            if (agrupacionRepository.count() == 0) {
-                Edicion coac = edicionRepository.findAll().getFirst();
-                Pena pena1 = penaRepository.findAll().get(0);
-                Pena pena2 = penaRepository.findAll().get(1);
-                Pena pena3 = penaRepository.findAll().get(2);
 
-                // 1. Chirigota ADMITIDA
-                Agrupacion ag1 = new Agrupacion("Los del Patio", "Cádiz",
-                        Categoria.ADULTOS, Modalidad.CHIRIGOTA, coac);
-                ag1.setEstado(EstadoInscripcion.ADMITIDA);
-                ag1.setPena(pena1);
-                ag1.setOrdenActuacion(1);
-                ag1.addParticipante(new Participante("Carlos Ruiz Díaz", "23456789B", RolParticipante.DIRECTOR));
-                ag1.addParticipante(new Participante("Antonio Martín Soto", "34567890C", RolParticipante.COMPONENTE));
-                ag1.addParticipante(new Participante("Luis García Vela", "45678901D", RolParticipante.COMPONENTE));
-                ag1.addParticipante(new Participante("Miguel Ángel Torres", "56789012E", RolParticipante.COMPONENTE));
-                agrupacionRepository.save(ag1);
+                Pena pena1 = penaRepository.save(new Pena("Peña La Estrella", "Cádiz"));
+                Pena pena2 = penaRepository.save(new Pena("Peña El Erizo", "Cádiz"));
+                Pena pena3 = penaRepository.save(new Pena("Peña La Perla", "Cádiz"));
 
-                // 2. Comparsa ADMITIDA
-                Agrupacion ag2 = new Agrupacion("La Bahía Canta", "San Fernando",
-                        Categoria.ADULTOS, Modalidad.COMPARSA, coac);
-                ag2.setEstado(EstadoInscripcion.ADMITIDA);
-                ag2.setPena(pena2);
-                ag2.setOrdenActuacion(1);
-                ag2.addParticipante(new Participante("Javier López Cano", "78901234G", RolParticipante.DIRECTOR));
-                ag2.addParticipante(new Participante("Sofía Herrera Gil", "89012345H", RolParticipante.COMPONENTE));
-                ag2.addParticipante(new Participante("David Sánchez Mora", "90123456J", RolParticipante.COMPONENTE));
-                agrupacionRepository.save(ag2);
+                Usuario representante = usuarioRepository.findByUsernameIgnoreCase("rep").orElse(null);
 
-                // 3. Chirigota ADMITIDA
-                Agrupacion ag3 = new Agrupacion("Al Compás de la Caleta", "Cádiz",
-                        Categoria.ADULTOS, Modalidad.CHIRIGOTA, coac);
-                ag3.setEstado(EstadoInscripcion.ADMITIDA);
-                ag3.setPena(pena3);
-                ag3.setOrdenActuacion(2);
-                ag3.addParticipante(new Participante("Manuel Jiménez Paz", "22334455L", RolParticipante.DIRECTOR));
-                ag3.addParticipante(new Participante("Raúl Ortega León", "33445566M", RolParticipante.COMPONENTE));
-                agrupacionRepository.save(ag3);
+                Agrupacion ag1 = admitida("Los del Patio", "Cádiz", Modalidad.CHIRIGOTA, coac, pena1, 1);
+                ag1.setRepresentante(representante);
+                Agrupacion ag2 = admitida("La Bahía Canta", "San Fernando", Modalidad.COMPARSA, coac, pena2, 1);
+                Agrupacion ag3 = admitida("Al Compás de la Caleta", "Cádiz", Modalidad.CHIRIGOTA, coac, pena3, 2);
+                Agrupacion ag4 = admitida("Voces del Sur", "Chiclana de la Frontera", Modalidad.CORO, coac, pena1, 1);
 
-                // 4. Coro ADMITIDO
-                Agrupacion ag4 = new Agrupacion("Voces del Sur", "Chiclana de la Frontera",
-                        Categoria.ADULTOS, Modalidad.CORO, coac);
-                ag4.setEstado(EstadoInscripcion.ADMITIDA);
-                ag4.setPena(pena1);
-                ag4.setOrdenActuacion(1);
-                ag4.addParticipante(new Participante("Rafael Navarro Marín", "55667788P", RolParticipante.DIRECTOR));
-                ag4.addParticipante(new Participante("Marta Castillo Peña", "66778899Q", RolParticipante.COMPONENTE));
-                agrupacionRepository.save(ag4);
-
-                // 5. Chirigota en BORRADOR
                 Agrupacion ag5 = new Agrupacion("Los del Fondo", "El Puerto de Santa María",
                         Categoria.ADULTOS, Modalidad.CHIRIGOTA, coac);
-                ag5.setEstado(EstadoInscripcion.BORRADOR);
-                ag5.addParticipante(new Participante("Diego Serrano Ramos", "77889900R", RolParticipante.DIRECTOR));
-                agrupacionRepository.save(ag5);
+                ag5.setRepresentante(representante);
+                ag5.addParticipante(new Participante("Diego", "Serrano Ramos", RolParticipante.DIRECTOR));
+                agrupacionRepository.saveAll(List.of(ag1, ag2, ag3, ag4, ag5));
 
-                // Sesiones de ejemplo
-                if (sesionRepository.count() == 0) {
-                    Fase preliminares = edicionService.listarFases(coac, Categoria.ADULTOS).stream()
-                            .findFirst()
-                            .orElse(null);
-
-                    Sesion sesion1 = new Sesion(
-                            "Preliminares - Sesión 1",
-                            LocalDate.of(2027, 1, 20),
-                            LocalTime.of(20, 0),
-                            coac,
-                            preliminares
-                    );
-                    sesion1.getAgrupaciones().add(ag1);
-                    sesion1.getAgrupaciones().add(ag2);
-                    sesion1.getAgrupaciones().add(ag4);
-                    sesionRepository.save(sesion1);
-
-                    Sesion sesion2 = new Sesion(
-                            "Preliminares - Sesión 2",
-                            LocalDate.of(2027, 1, 21),
-                            LocalTime.of(20, 0),
-                            coac,
-                            preliminares
-                    );
-                    sesion2.getAgrupaciones().add(ag3);
-                    sesionRepository.save(sesion2);
-                }
+                Fase clasificatorias = edicionService.listarFases(coac, Categoria.ADULTOS).getFirst();
+                Sesion sesion1 = new Sesion("Clasificatorias - Sesión 1",
+                        LocalDate.of(2027, 1, 20), LocalTime.of(20, 0), coac, clasificatorias);
+                sesion1.getAgrupaciones().addAll(List.of(ag1, ag2, ag4));
+                Sesion sesion2 = new Sesion("Clasificatorias - Sesión 2",
+                        LocalDate.of(2027, 1, 21), LocalTime.of(20, 0), coac, clasificatorias);
+                sesion2.getAgrupaciones().add(ag3);
+                sesionRepository.saveAll(List.of(sesion1, sesion2));
             }
         };
+    }
+
+    private void crearUsuarios(UsuarioRepository usuarioRepository, PasswordEncoder encoder,
+                               String claveInicial, boolean demoActiva) {
+        String clave = claveInicial;
+        if (clave.isBlank()) {
+            clave = UUID.randomUUID().toString();
+            LOG.warn("COAC_CLAVE_INICIAL no está definida. Clave temporal de los usuarios iniciales: {}", clave);
+        }
+        usuarioRepository.save(new Usuario("secretaria", encoder.encode(clave), "Secretaría COAC", RolUsuario.SECRETARIA));
+        if (demoActiva) {
+            usuarioRepository.save(new Usuario("rep", encoder.encode(clave), "Representante Legal", RolUsuario.REPRESENTANTE));
+            usuarioRepository.save(new Usuario("jurado", encoder.encode(clave), "Miembro del Jurado", RolUsuario.JURADO));
+        }
+    }
+
+    /** Agrupación admitida con el mínimo de componentes que exige su modalidad (RN-06). */
+    private Agrupacion admitida(String nombre, String localidad, Modalidad modalidad,
+                                Edicion edicion, Pena pena, int orden) {
+        Agrupacion agrupacion = new Agrupacion(nombre, localidad, Categoria.ADULTOS, modalidad, edicion);
+        agrupacion.setEstado(EstadoInscripcion.ADMITIDA);
+        agrupacion.setPena(pena);
+        agrupacion.setOrdenActuacion(orden);
+        for (int i = 0; i < modalidad.getMinComponentes(); i++) {
+            agrupacion.addParticipante(new Participante(
+                    NOMBRES.get(i % NOMBRES.size()),
+                    APELLIDOS.get((i + orden + modalidad.ordinal()) % APELLIDOS.size()),
+                    i == 0 ? RolParticipante.DIRECTOR : RolParticipante.COMPONENTE));
+        }
+        return agrupacion;
     }
 }

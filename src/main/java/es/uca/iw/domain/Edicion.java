@@ -16,6 +16,9 @@ public class Edicion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @NotNull
     @Column(nullable = false, unique = true)
     private Integer anio;
@@ -54,11 +57,15 @@ public class Edicion {
         fase.setEdicion(null);
     }
 
-    public boolean esEditablePorRepresentantes() {
-        return this.estado == EstadoEdicion.INSCRIPCION_ABIERTA;
+    /** Indica si el plazo de inscripción está abierto en la fecha dada (RN-03). */
+    public boolean esEditablePorRepresentantes(LocalDate hoy) {
+        return estado == EstadoEdicion.INSCRIPCION_ABIERTA
+                && (fechaInicioInscripcion == null || !hoy.isBefore(fechaInicioInscripcion))
+                && (fechaFinInscripcion == null || !hoy.isAfter(fechaFinInscripcion));
     }
 
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public Integer getAnio() { return anio; }
     public void setAnio(Integer anio) { this.anio = anio; }
     public String getNombre() { return nombre; }
@@ -76,11 +83,11 @@ public class Edicion {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Edicion edicion)) return false;
-        return id != null && Objects.equals(id, edicion.id);
+        return id != null && Objects.equals(id, edicion.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Edicion.class.hashCode();
     }
 }

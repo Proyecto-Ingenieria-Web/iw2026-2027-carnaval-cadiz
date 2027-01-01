@@ -45,3 +45,9 @@ jobs:
           DB_USERNAME: root
           DB_PASSWORD: ''
         run: ./mvnw -B verify
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura
+          path: target/site/jacoco

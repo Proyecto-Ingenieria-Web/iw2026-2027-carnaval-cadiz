@@ -1,6 +1,6 @@
 # Despliegue y operaciones (E3.5)
 
-> **Estado a 1 de enero de 2027:** la aplicación está preparada y probada contra MySQL 8.4, pero todavía no está desplegada. El apartado 4 describe el entorno previsto; la URL y las medidas reales se añadirán con el issue #49.
+> **Estado a 1 de enero de 2027:** la versión `v0.9.0` se desplegó y comprobó en AWS, en `http://coac-prod.eba-hpztmw7z.us-east-1.elasticbeanstalk.com`. La web solo responde con el laboratorio de AWS Academy iniciado.
 
 ## 1. Entornos
 
@@ -43,10 +43,10 @@ Para generar y ejecutar el JAR:
 
 ```bash
 ./mvnw clean verify
-java -jar target/carnaval-cadiz-1.0-SNAPSHOT.jar
+java -jar target/carnaval-cadiz-1.0.0.jar
 ```
 
-## 4. Arquitectura de producción prevista
+## 4. Arquitectura de producción
 
 ```mermaid
 flowchart LR
@@ -81,8 +81,8 @@ flowchart LR
 Para publicar una versión, con `main` actualizado y en verde:
 
 ```bash
-git tag v0.9.0
-git push origin v0.9.0
+git tag v1.0.0
+git push origin v1.0.0
 ```
 
 `build-and-test.yml` arranca un MySQL 8.4 desechable, de modo que cada Pull Request comprueba también las migraciones.
@@ -99,17 +99,18 @@ Se hace una vez, desde la consola del Learner Lab, en la región `us-east-1`. La
 
 **1. Base de datos (RDS)**
 
-1. *RDS → Create database → Standard create → MySQL 8.4*, con la plantilla más económica y la instancia más pequeña.
+1. *RDS → Create database → Standard create → MySQL 8.4*, con la plantilla más económica y la instancia más pequeña (`db.t4g.micro`).
 2. Elegir el usuario y la contraseña maestros, **Public access: No** y un grupo de seguridad nuevo, `coac-bd`.
-3. En *Additional configuration*, **Initial database name: `coac`**. Si se omite, la base de datos no se crea.
+3. En *Additional configuration*, **Initial database name: `coac`**. Si se omitió, basta con añadir `&createDatabaseIfNotExist=true` al final de `DB_URL`; así se hizo en el entorno actual.
 4. Al terminar, copiar el *endpoint*.
 
 **2. Aplicación (Elastic Beanstalk)**
 
 1. *Create application*: nombre `coac`, entorno web, plataforma **Java · Corretto 21** y la aplicación de ejemplo.
 2. Configuración **Single instance**, con `LabRole` como rol de servicio y `LabInstanceProfile` como perfil de la instancia, que son los que ofrece el Learner Lab.
-3. Usar la misma red (VPC) que la base de datos y una instancia con **2 GB de memoria** (`t3.small`).
-4. En las propiedades del entorno, añadir `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `COAC_CLAVE_INICIAL` y, para la defensa, `COAC_DEMO=true`.
+3. Usar la misma red (VPC) que la base de datos las subredes de **us-east-1a** y **us-east-1b**, dirección IP pública y solo el tipo `t3.small` (2 GB de memoria). Hay que quitar `t3.micro`, que aparece por defecto, y las demás zonas, porque alguna puede no ofrecer instancias `t3`.
+4. En las propiedades del entorno, añadir `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `COAC_CLAVE_INICIAL` y, para la defensa, `COAC_DEMO=true`. Las tres que ya aparecen (`M2_HOME`, `M2` y `GRADLE_HOME`) se dejan como están.
+5. Desactivar las actualizaciones administradas, para que AWS no reinicie el entorno por su cuenta.
 
 **3. Conexión entre ambas**
 
@@ -121,9 +122,19 @@ En el grupo de seguridad `coac-bd`, dejar una única regla de entrada: MySQL (33
 2. En el mismo lugar, crear los *secrets* `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` y `AWS_SESSION_TOKEN` con los valores de *AWS Details* del Learner Lab. **Hay que renovarlos en cada sesión del laboratorio.**
 3. Publicar una release (apartado 5) y ejecutar *Actions → Deploy → Run workflow* con su etiqueta.
 
-Si no se pueden usar los *secrets*, el JAR de la release se sube a mano con *Upload and deploy* en Elastic Beanstalk.
+El primer despliegue (`v0.9.0`) se hizo a mano, subiendo el JAR de la release con *Cargar e implementar* en Elastic Beanstalk. `deploy.yml` todavía no se ha ejecutado contra AWS.
 
-> El laboratorio detiene las instancias al acabar la sesión. Antes de la defensa hay que iniciarlo con tiempo y repetir las comprobaciones del apartado siguiente.
+### Apagado y encendido
+
+El laboratorio detiene la aplicación al acabar la sesión. Para no gastar saldo, conviene detener también la base de datos: *RDS → coac-bd → Acciones → Detener temporalmente*. AWS la vuelve a iniciar a los 7 días.
+
+Para volver a encenderlo, en este orden:
+
+1. *Start Lab* en AWS Academy.
+2. Iniciar `coac-bd` en RDS y esperar a *Disponible*: la aplicación no arranca sin ella.
+3. Si la web da error, *Elastic Beanstalk → Acciones → Reiniciar los servidores de aplicaciones*.
+
+**Nunca se debe usar *Reset***, porque borra todo el entorno.
 
 ## 7. Comprobación tras desplegar
 
@@ -131,6 +142,15 @@ Si no se pueden usar los *secrets*, el JAR de la release se sube a mano con *Upl
 2. El portal público, el calendario y la clasificación se abren sin iniciar sesión.
 3. `admin` inicia sesión, cambia su contraseña y crea las cuentas necesarias.
 4. Un representante ve solo sus agrupaciones.
+
+Comprobado el 1 de enero de 2027 con `v0.9.0`, desde fuera de AWS:
+
+| Comprobación | Resultado |
+| :--- | :--- |
+| `/actuator/health` | `UP` |
+| Portal, calendario, clasificación, archivo e inicio de sesión | Responden 200 en 0,24-0,27 s (una petición a cada página) |
+| `/usuarios`, `/catalogacion` y `/actuator/metrics` sin iniciar sesión | Redirigen al inicio de sesión |
+| Datos de demostración en MySQL | Visibles en el portal |
 
 ## 8. Operación
 

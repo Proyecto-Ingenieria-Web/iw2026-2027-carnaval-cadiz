@@ -15,8 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -174,10 +177,17 @@ public class AgrupacionService {
         return agrupacionRepository.save(agrupacion);
     }
 
-    public long contarComponentesEnEscena(Agrupacion agrupacion) {
-        return participanteRepository.findByAgrupacionOrderByApellidosAscNombreAsc(agrupacion).stream()
-                .filter(p -> p.getRol().isCuentaEnEscena())
-                .count();
+    /** Componentes en escena por id de agrupación, en una sola consulta. Las que no tienen ninguno no aparecen. */
+    public Map<Long, Long> contarComponentesEnEscena(List<Agrupacion> agrupaciones) {
+        if (agrupaciones.isEmpty()) {
+            return Map.of();
+        }
+        List<RolParticipante> enEscena = Arrays.stream(RolParticipante.values())
+                .filter(RolParticipante::isCuentaEnEscena)
+                .toList();
+        return participanteRepository.contarPorAgrupacion(agrupaciones, enEscena).stream()
+                .collect(Collectors.toMap(ParticipanteRepository.Recuento::getAgrupacionId,
+                        ParticipanteRepository.Recuento::getTotal));
     }
 
     public List<Agrupacion> listarPendientesDeRevision(Edicion edicion) {

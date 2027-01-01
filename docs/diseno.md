@@ -256,15 +256,18 @@ La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisit
 | Seguridad | Gestión de cuentas solo por el Administrador | `UsuarioService` | `UsuarioServiceIT` |
 | Seguridad | Validación de los enlaces externos | `MaterialHistorico` | `ArchivoServiceIT` |
 | Fiabilidad | Transacciones en los servicios | `@Transactional` | `PuntuacionServiceIT` prueba el cierre de fase completo |
-| Fiabilidad | Bloqueo optimista con `@Version` | Entidades principales | Pendiente de una prueba específica |
-| Eficiencia | Asociaciones `LAZY` y carga explícita con `@EntityGraph` | `repository` | Pendiente de medir |
-| Eficiencia | Búsqueda paginada en la base de datos | `ArchivoService` | `ArchivoServiceIT` comprueba las páginas; falta medir tiempos |
+| Fiabilidad | Bloqueo optimista con `@Version` | Entidades principales | `ConcurrenciaIT` |
+| Eficiencia | Asociaciones `LAZY` y carga explícita con `@EntityGraph` | `repository` | `RendimientoConsultasIT` |
+| Eficiencia | Búsqueda paginada en la base de datos | `ArchivoService` | `ArchivoServiceIT` y `RendimientoConsultasIT`; tiempos en [pruebas.md](pruebas.md) |
 | Mantenibilidad | Reglas de arquitectura ejecutables | `ArchitectureTest` | Falla la compilación si se incumplen |
 | Fiabilidad | Migraciones versionadas y validación del esquema | Flyway, `db/migration` | `EsquemaMySqlIT` |
+| Mantenibilidad | Cobertura mínima del 80 % en los servicios | JaCoCo, `pom.xml` | Falla la compilación si baja |
+| Mantenibilidad | Actualización de dependencias | `dependabot.yml` | Pull Requests mensuales con las pruebas pasadas |
+| Seguridad | Análisis estático del código | CodeQL en GitHub | Se ejecuta en cada Pull Request |
 | Mantenibilidad | Integración continua | `build-and-test.yml` | Se ejecuta en cada Pull Request |
 | Usabilidad | Etiquetas `aria-label`, ayudas, estados vacíos y regiones vivas | `ui` | Revisión manual |
 
-**Limitación conocida:** el número de componentes en escena se consulta por cada fila en las tablas de inscripción y de revisión (consulta N+1). Es asumible con el volumen de una edición, pero debe corregirse si crece.
+**Problema corregido:** las tablas de inscripción y de revisión consultaban los componentes en escena fila a fila (consulta N+1). Ahora se cuentan todos en una sola consulta, `contarPorAgrupacion`.
 
 ## 7. Decisiones de diseño
 

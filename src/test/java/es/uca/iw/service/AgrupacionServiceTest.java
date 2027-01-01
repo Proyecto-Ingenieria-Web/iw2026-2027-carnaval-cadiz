@@ -111,6 +111,32 @@ class AgrupacionServiceTest {
                 guardada.getId(), guardada.getParticipantes().getFirst()));
     }
 
+    @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
+    void secretariaAdmiteODevuelveLasInscripcionesEnviadas() {
+        Edicion edicion = edicionAbierta(2038);
+        Agrupacion incompleta = enviada("Incompleta", edicion, Modalidad.CUARTETO.getMinComponentes() - 1);
+        Agrupacion completa = enviada("Completa", edicion, Modalidad.CUARTETO.getMinComponentes());
+        assertEquals(List.of(completa, incompleta), agrupacionService.listarPendientesDeRevision(edicion));
+
+        assertThrows(IllegalStateException.class, () -> agrupacionService.admitirAgrupacion(incompleta.getId()));
+        agrupacionService.rechazarAgrupacion(incompleta.getId());
+        agrupacionService.admitirAgrupacion(completa.getId());
+
+        assertEquals(EstadoInscripcion.BORRADOR, incompleta.getEstado());
+        assertEquals(List.of(completa), agrupacionService.listarAdmitidasPorEdicion(edicion));
+        assertThrows(IllegalStateException.class, () -> agrupacionService.rechazarAgrupacion(completa.getId()));
+    }
+
+    private Agrupacion enviada(String nombre, Edicion edicion, int componentes) {
+        Agrupacion ag = nueva(nombre, edicion);
+        for (int i = 0; i < componentes; i++) {
+            ag.addParticipante(new Participante("Nombre" + i, "Apellido", RolParticipante.COMPONENTE));
+        }
+        ag.setEstado(EstadoInscripcion.PENDIENTE_REVISION);
+        return agrupacionRepository.saveAndFlush(ag);
+    }
+
     private Edicion edicionAbierta(int anio) {
         Edicion edicion = new Edicion(anio, "COAC " + anio);
         edicion.setEstado(EstadoEdicion.INSCRIPCION_ABIERTA);

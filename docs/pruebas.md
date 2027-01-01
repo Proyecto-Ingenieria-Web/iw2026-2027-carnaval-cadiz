@@ -6,6 +6,7 @@
 | :--- | :--- | :--- | :--- |
 | Unitarias | JUnit, Mockito, AssertJ | Una clase aislada | `./mvnw test` |
 | Persistencia y servicio | `@DataJpaTest`, `@SpringBootTest`, H2 | Consultas, reglas de negocio y transacciones | `./mvnw test` y `./mvnw verify` |
+| Base de datos de producción | Flyway, MySQL 8.4 | Que las migraciones se aplican y coinciden con las entidades | En GitHub Actions |
 | Vistas | Pruebas de Vaadin sin navegador | Que cada rol abre sus pantallas y ve sus datos | `./mvnw verify` |
 | Arquitectura | ArchUnit | Capas y ausencia de ciclos | `./mvnw test` |
 | Aceptación | Recorrido manual | Los flujos completos en el navegador | Antes de fusionar |
@@ -21,6 +22,8 @@ Las clases `*Test` las ejecuta Surefire en la fase `test`; las `*IT`, Failsafe e
 ```
 
 En Windows se usa `.\mvnw.cmd`. No hace falta base de datos ni configuración previa.
+
+`EsquemaMySqlIT` se omite en local salvo que `DB_URL`, `DB_USERNAME` y `DB_PASSWORD` apunten a un MySQL 8.4. Escribe datos de demostración, así que debe ser una base de datos desechable.
 
 GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio de `main`.
 
@@ -39,9 +42,10 @@ GitHub Actions ejecuta `./mvnw -B verify` en cada Pull Request y en cada cambio 
 | `PuntuacionServiceIT` | 4 | Cierre de fase y publicación de puntuaciones |
 | `ArchivoServiceIT` | 11 | Filtros, paginación, visibilidad, enlaces no seguros y permisos del archivo |
 | `UsuarioServiceIT` | 10 | Alta, validación, permisos y cambio de contraseña |
+| `EsquemaMySqlIT` | 2 | Migración, datos de demostración, búsqueda en el archivo y letra de longitud máxima en MySQL |
 | `AccesoActuatorIT` | 2 | Estado público sin detalles; métricas solo para el Administrador |
 | `VistasIT` | 8 | Vistas principales con cada rol sobre los datos de demostración |
-| **Total** | **56** | Todas correctas a 1 de enero de 2027 |
+| **Total** | **58** | Todas correctas a 1 de enero de 2027 |
 
 ## 4. Trazabilidad con las reglas de negocio
 
@@ -79,5 +83,5 @@ Realizadas por el equipo en el navegador, en local y con los datos de demostraci
 
 - Medir la cobertura con JaCoCo; todavía no hay un dato que publicar.
 - Probar el bloqueo optimista con dos modificaciones simultáneas.
-- Ejecutar las pruebas contra MySQL, ya que ahora solo usan H2.
+- Ampliar las pruebas contra MySQL: las de reglas de negocio y vistas solo usan H2.
 - Automatizar un recorrido completo en un navegador real.

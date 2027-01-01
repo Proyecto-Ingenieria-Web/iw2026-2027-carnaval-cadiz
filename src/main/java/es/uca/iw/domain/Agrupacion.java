@@ -17,6 +17,9 @@ public class Agrupacion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Version
+    private Long version;
+
     @NotBlank
     @Column(nullable = false, length = 150)
     private String nombre;
@@ -40,13 +43,18 @@ public class Agrupacion {
     @Column(nullable = false, length = 30)
     private EstadoInscripcion estado = EstadoInscripcion.BORRADOR;
 
-    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "edicion_id", nullable = false)
     private Edicion edicion;
 
-    @ManyToOne(fetch = FetchType.EAGER)
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pena_id")
     private Pena pena;
+
+    // Usuario que gestiona la inscripción; nulo si la dio de alta Secretaría
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "representante_id")
+    private Usuario representante;
 
     private Integer ordenActuacion;
 
@@ -87,6 +95,7 @@ public class Agrupacion {
     }
 
     public Long getId() { return id; }
+    public Long getVersion() { return version; }
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
     public String getLocalidad() { return localidad; }
@@ -101,6 +110,8 @@ public class Agrupacion {
     public void setEdicion(Edicion edicion) { this.edicion = edicion; }
     public Pena getPena() { return pena; }
     public void setPena(Pena pena) { this.pena = pena; }
+    public Usuario getRepresentante() { return representante; }
+    public void setRepresentante(Usuario representante) { this.representante = representante; }
     public Integer getOrdenActuacion() { return ordenActuacion; }
     public void setOrdenActuacion(Integer ordenActuacion) { this.ordenActuacion = ordenActuacion; }
     public List<Participante> getParticipantes() { return participantes; }
@@ -110,11 +121,11 @@ public class Agrupacion {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Agrupacion that)) return false;
-        return id != null && Objects.equals(id, that.id);
+        return id != null && Objects.equals(id, that.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Agrupacion.class.hashCode();
     }
 }

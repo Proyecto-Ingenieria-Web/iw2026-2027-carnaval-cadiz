@@ -1,16 +1,22 @@
 package es.uca.iw.service;
 
 import es.uca.iw.domain.*;
+import es.uca.iw.repository.AgrupacionRepository;
 import es.uca.iw.repository.EdicionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
 @Transactional
+@WithMockUser(username = "rep", roles = "REPRESENTANTE")
 class AgrupacionServiceTest {
 
     @Autowired
@@ -18,6 +24,9 @@ class AgrupacionServiceTest {
 
     @Autowired
     private EdicionRepository edicionRepository;
+
+    @Autowired
+    private AgrupacionRepository agrupacionRepository;
 
     @Test
     void enviarARevisionValidaLimitesModalidad() {
@@ -49,5 +58,66 @@ class AgrupacionServiceTest {
         Agrupacion enviada = agrupacionService.enviarARevision(id);
 
         assertEquals(EstadoInscripcion.PENDIENTE_REVISION, enviada.getEstado());
+
+        // Una vez enviada, el representante ya no puede modificarla ni reenviarla
+        assertThrows(IllegalStateException.class, () -> agrupacionService.enviarARevision(id));
+        assertThrows(IllegalStateException.class, () -> agrupacionService.agregarParticipante(id,
+                new Participante("Eva", "Mora", RolParticipante.COMPONENTE)));
+    }
+
+    @Test
+    void unRepresentanteSoloGestionaSusAgrupaciones() {
+        Edicion edicion = edicionAbierta(2035);
+        Agrupacion propia = agrupacionService.guardarAgrupacion(nueva("Propia", edicion));
+        Agrupacion ajena = agrupacionRepository.save(nueva("Ajena", edicion));
+
+        assertEquals(List.of(propia), agrupacionService.listarGestionables(edicion));
+        assertThrows(IllegalArgumentException.class, () -> agrupacionService.listarParticipantes(ajena));
+        assertThrows(IllegalArgumentException.class, () -> agrupacionService.enviarARevision(ajena.getId()));
+        assertThrows(IllegalArgumentException.class, () -> agrupacionService.actualizarDatos(ajena.getId(),
+                ajena.getVersion(), "Robada", "Cádiz", Categoria.ADULTOS, Modalidad.CUARTETO));
+        assertThrows(IllegalStateException.class, () -> agrupacionService.asignarPena(propia.getId(), null));
+    }
+
+    @Test
+    void fueraDePlazoElRepresentanteNoPuedeInscribirNiModificar() {
+        Edicion edicion = edicionAbierta(2036);
+        Agrupacion ag = agrupacionService.guardarAgrupacion(nueva("En plazo", edicion));
+        edicion.setFechaFinInscripcion(LocalDate.of(2020, 1, 1));
+
+        assertThrows(IllegalStateException.class,
+                () -> agrupacionService.guardarAgrupacion(nueva("Tardía", edicion)));
+        assertThrows(IllegalStateException.class, () -> agrupacionService.actualizarDatos(ag.getId(),
+                ag.getVersion(), "Otro nombre", "Cádiz", Categoria.ADULTOS, Modalidad.CUARTETO));
+    }
+
+    @Test
+    @WithMockUser(username = "secretaria", roles = "SECRETARIA")
+    void secretariaPuedeCorregirTrasElCierreSinIncumplirLosLimites() {
+        Edicion edicion = edicionAbierta(2037);
+        Agrupacion ag = nueva("Cerrada", edicion);
+        for (int i = 0; i < Modalidad.CUARTETO.getMinComponentes(); i++) {
+            ag.addParticipante(new Participante("Nombre" + i, "Apellido", RolParticipante.COMPONENTE));
+        }
+        ag.setEstado(EstadoInscripcion.ADMITIDA);
+        Agrupacion guardada = agrupacionRepository.saveAndFlush(ag);
+        edicion.setEstado(EstadoEdicion.FINALIZADA);
+
+        agrupacionService.actualizarDatos(guardada.getId(), guardada.getVersion(), "Nombre corregido", "Cádiz",
+                Categoria.ADULTOS, Modalidad.CUARTETO);
+
+        assertEquals("Nombre corregido", guardada.getNombre());
+        assertThrows(IllegalStateException.class, () -> agrupacionService.eliminarParticipante(
+                guardada.getId(), guardada.getParticipantes().getFirst()));
+    }
+
+    private Edicion edicionAbierta(int anio) {
+        Edicion edicion = new Edicion(anio, "COAC " + anio);
+        edicion.setEstado(EstadoEdicion.INSCRIPCION_ABIERTA);
+        return edicionRepository.save(edicion);
+    }
+
+    private Agrupacion nueva(String nombre, Edicion edicion) {
+        return new Agrupacion(nombre, "Cádiz", Categoria.ADULTOS, Modalidad.CUARTETO, edicion);
     }
 }

@@ -17,6 +17,7 @@ import es.uca.iw.domain.Edicion;
 import es.uca.iw.service.AgrupacionService;
 import es.uca.iw.service.EdicionService;
 import jakarta.annotation.security.RolesAllowed;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.List;
 
@@ -74,6 +75,10 @@ public class RevisionInscripcionesView extends VerticalLayout {
                     refrescarGrid();
                     Notification.show("Agrupación admitida en el concurso")
                             .addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+                } catch (OptimisticLockingFailureException ex) {
+                    refrescarGrid();
+                    Notification.show("La inscripción ha cambiado. Revísala e inténtalo de nuevo.")
+                            .addThemeVariants(NotificationVariant.LUMO_ERROR);
                 } catch (IllegalStateException ex) {
                     Notification.show(ex.getMessage())
                             .addThemeVariants(NotificationVariant.LUMO_ERROR);
@@ -89,6 +94,10 @@ public class RevisionInscripcionesView extends VerticalLayout {
                     refrescarGrid();
                     Notification.show("Agrupación devuelta a borrador")
                             .addThemeVariants(NotificationVariant.LUMO_CONTRAST);
+                } catch (OptimisticLockingFailureException ex) {
+                    refrescarGrid();
+                    Notification.show("La inscripción ha cambiado. Revísala e inténtalo de nuevo.")
+                            .addThemeVariants(NotificationVariant.LUMO_ERROR);
                 } catch (IllegalStateException ex) {
                     Notification.show(ex.getMessage())
                             .addThemeVariants(NotificationVariant.LUMO_ERROR);

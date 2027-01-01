@@ -74,11 +74,11 @@ public class Participante {
     public boolean equals(Object o) {
         if (this == o) return true;
         if (!(o instanceof Participante that)) return false;
-        return id != null && Objects.equals(id, that.id);
+        return id != null && Objects.equals(id, that.getId());
     }
 
     @Override
     public int hashCode() {
-        return getClass().hashCode();
+        return Participante.class.hashCode();
     }
 }

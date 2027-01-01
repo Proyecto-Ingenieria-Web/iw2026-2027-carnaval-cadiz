@@ -4,15 +4,19 @@ import es.uca.iw.domain.Agrupacion;
 import es.uca.iw.domain.Fase;
 import es.uca.iw.domain.Modalidad;
 import es.uca.iw.domain.Puntuacion;
+import es.uca.iw.repository.FaseRepository;
 import es.uca.iw.repository.PuntuacionRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,14 +33,28 @@ class PuntuacionServiceTest {
     @Mock
     private PuntuacionRepository puntuacionRepository;
 
-    @InjectMocks
+    @Mock
+    private FaseRepository faseRepository;
+
+    @Mock
+    private FaseService faseService;
+
     private PuntuacionService puntuacionService;
+
+    @BeforeEach
+    void crearServicio() {
+        Clock reloj = Clock.fixed(Instant.parse("2027-01-20T20:00:00Z"), ZoneOffset.UTC);
+        puntuacionService = new PuntuacionService(puntuacionRepository, faseRepository, faseService, reloj);
+    }
 
     @ParameterizedTest(name = "Nota límite {0} debe ser válida")
     @CsvSource({"0.0", "50.0", "100.0"})
     void aceptaValoresDentroDeRango(double nota) {
         Agrupacion ag = mock(Agrupacion.class);
         Fase fase = mock(Fase.class);
+        when(fase.getId()).thenReturn(1L);
+        when(faseRepository.findById(1L)).thenReturn(Optional.of(fase));
+        when(faseService.listarParticipantes(fase)).thenReturn(List.of(ag));
         when(puntuacionRepository.findByAgrupacionAndFaseAndJuradoUsername(ag, fase, "jurado1"))
                 .thenReturn(Optional.empty());
         when(puntuacionRepository.save(any(Puntuacion.class))).thenAnswer(i -> i.getArgument(0));

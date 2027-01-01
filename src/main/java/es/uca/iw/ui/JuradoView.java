@@ -19,23 +19,25 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.spring.security.AuthenticationContext;
 import es.uca.iw.domain.*;
-import es.uca.iw.service.AgrupacionService;
 import es.uca.iw.service.EdicionService;
+import es.uca.iw.service.FaseService;
 import es.uca.iw.service.PuntuacionService;
 import jakarta.annotation.security.RolesAllowed;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Route(value = "jurado", layout = MainLayout.class)
 @PageTitle("Panel del Jurado | COAC")
-@RolesAllowed({"JURADO", "SECRETARIA"})
+@RolesAllowed("JURADO")
 public class JuradoView extends VerticalLayout {
 
     private final EdicionService edicionService;
-    private final AgrupacionService agrupacionService;
+    private final FaseService faseService;
     private final PuntuacionService puntuacionService;
     private final String juradoUsername;
 
@@ -44,17 +46,18 @@ public class JuradoView extends VerticalLayout {
     private final ComboBox<Modalidad> selectorModalidad = new ComboBox<>("Modalidad", Modalidad.values());
     private final ComboBox<Fase> selectorFase = new ComboBox<>("Fase");
     private final Grid<Agrupacion> grid = new Grid<>(Agrupacion.class, false);
+    private Map<Agrupacion, Puntuacion> misPuntuaciones = Map.of();
 
     public JuradoView(EdicionService edicionService,
-                      AgrupacionService agrupacionService,
+                      FaseService faseService,
                       PuntuacionService puntuacionService,
                       AuthenticationContext authenticationContext) {
         this.edicionService = edicionService;
-        this.agrupacionService = agrupacionService;
+        this.faseService = faseService;
         this.puntuacionService = puntuacionService;
         this.juradoUsername = authenticationContext.getAuthenticatedUser(UserDetails.class)
                 .map(UserDetails::getUsername)
-                .orElse("anonimo");
+                .orElseThrow();
 
         setSizeFull();
         add(new H2("Panel de Puntuación del Jurado"));
@@ -114,25 +117,24 @@ public class JuradoView extends VerticalLayout {
 
     private void configurarGrid() {
         grid.setAriaLabel("Lista de agrupaciones para puntuar");
-        grid.setEmptyStateText("No hay agrupaciones admitidas para los filtros seleccionados.");
+        grid.setEmptyStateText("No hay agrupaciones que puntuar en esta fase.");
 
         grid.addColumn(a -> a.getOrdenActuacion() != null ? a.getOrdenActuacion() : "—")
                 .setHeader("Orden").setWidth("80px").setFlexGrow(0);
         grid.addColumn(Agrupacion::getNombre).setHeader("Agrupación").setAutoWidth(true);
         grid.addColumn(a -> a.getModalidad().getEtiqueta()).setHeader("Modalidad").setAutoWidth(true);
         grid.addColumn(a -> {
-            Fase fase = selectorFase.getValue();
-            if (fase == null) return "—";
-            return puntuacionService.buscarPorAgrupacionFaseYJurado(a, fase, juradoUsername)
-                    .map(p -> String.format("%.2f pts", p.getTotal()))
-                    .orElse("Sin puntuar");
+            Puntuacion puntuacion = misPuntuaciones.get(a);
+            return puntuacion != null ? String.format("%.2f pts", puntuacion.getTotal()) : "Sin puntuar";
         }).setHeader("Mi puntuación").setAutoWidth(true);
 
         grid.addComponentColumn(agrupacion -> {
             Button puntuar = new Button("Puntuar", VaadinIcon.EDIT.create(), e -> abrirDialogoPuntuacion(agrupacion));
             puntuar.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_SMALL);
             puntuar.setAriaLabel("Puntuar agrupación " + agrupacion.getNombre());
-            puntuar.setTooltipText("Abrir formulario de puntuación");
+            boolean cerrada = selectorFase.getValue() != null && selectorFase.getValue().isCerrada();
+            puntuar.setEnabled(!cerrada);
+            puntuar.setTooltipText(cerrada ? "La fase está cerrada" : "Abrir formulario de puntuación");
             return puntuar;
         }).setHeader("Acción").setAutoWidth(true).setFlexGrow(0);
     }
@@ -177,7 +179,7 @@ public class JuradoView extends VerticalLayout {
                 dialog.close();
                 Notification.show("Esta puntuación ha sido modificada por otro usuario. Recarga e inténtalo de nuevo.")
                         .addThemeVariants(NotificationVariant.LUMO_ERROR);
-            } catch (IllegalArgumentException ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
             }
         });
@@ -215,15 +217,15 @@ public class JuradoView extends VerticalLayout {
     }
 
     private void refrescarGrid() {
-        Edicion edicion = selectorEdicion.getValue();
-        Categoria categoria = selectorCategoria.getValue();
+        Fase fase = selectorFase.getValue();
         Modalidad modalidad = selectorModalidad.getValue();
-        if (edicion == null || categoria == null) {
+        if (fase == null) {
             grid.setItems();
             return;
         }
-        List<Agrupacion> lista = agrupacionService.listarAdmitidasPorEdicion(edicion).stream()
-                .filter(a -> a.getCategoria() == categoria)
+        misPuntuaciones = puntuacionService.listarPorFaseYJurado(fase, juradoUsername).stream()
+                .collect(Collectors.toMap(Puntuacion::getAgrupacion, p -> p));
+        List<Agrupacion> lista = faseService.listarParticipantes(fase).stream()
                 .filter(a -> modalidad == null || a.getModalidad() == modalidad)
                 .toList();
         grid.setItems(lista);

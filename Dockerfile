@@ -37,6 +37,6 @@ COPY --from=build /app/extracted/dependencies/ ./
 COPY --from=build /app/extracted/spring-boot-loader/ ./
 COPY --from=build /app/extracted/snapshot-dependencies/ ./
 COPY --from=build /app/extracted/application/ ./
-EXPOSE 8080
+EXPOSE 5000
 # Let the heap use 75% of the container's memory limit, instead of the default 25%
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "application.jar", "--spring.profiles.active=prod"]

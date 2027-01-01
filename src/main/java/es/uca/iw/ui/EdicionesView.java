@@ -5,12 +5,14 @@ import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.combobox.ComboBox;
 import com.vaadin.flow.component.datepicker.DatePicker;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.grid.Grid;
 import com.vaadin.flow.component.html.H2;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.notification.NotificationVariant;
 import com.vaadin.flow.component.orderedlayout.FlexLayout;
+import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.IntegerField;
 import com.vaadin.flow.component.textfield.TextField;
@@ -19,6 +21,7 @@ import com.vaadin.flow.router.Route;
 import es.uca.iw.domain.*;
 import es.uca.iw.service.EdicionService;
 import jakarta.annotation.security.RolesAllowed;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 @Route(value = "ediciones", layout = MainLayout.class)
 @PageTitle("Ediciones y Fases | COAC")
@@ -78,10 +81,14 @@ public class EdicionesView extends VerticalLayout {
             ed.setEstado(estado.getValue());
             ed.setFechaInicioInscripcion(inicio.getValue());
             ed.setFechaFinInscripcion(fin.getValue());
-            edicionService.guardarEdicion(ed);
-            nombre.clear();
-            refrescarEdiciones();
-            Notification.show("Edición guardada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            try {
+                edicionService.guardarEdicion(ed);
+                nombre.clear();
+                refrescarEdiciones();
+                Notification.show("Edición guardada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (IllegalStateException ex) {
+                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            }
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
@@ -108,13 +115,60 @@ public class EdicionesView extends VerticalLayout {
             });
             btnEstandar.setAriaLabel("Generar fases estándar para " + ed.getNombre());
             btnEstandar.setTooltipText("Crea automáticamente las fases típicas de esta edición");
-            return btnEstandar;
+
+            Button btnEditar = new Button("Editar", e -> abrirDialogoEdicion(ed));
+            btnEditar.setAriaLabel("Editar " + ed.getNombre());
+            btnEditar.setTooltipText("Cambiar el nombre, el estado o el plazo de inscripción");
+            return new HorizontalLayout(btnEditar, btnEstandar);
         }).setHeader("Acciones").setAutoWidth(true).setFlexGrow(0);
 
         gridEdiciones.asSingleSelect().addValueChangeListener(e -> {
             edicionSeleccionada = e.getValue();
             refrescarFases();
         });
+    }
+
+    private void abrirDialogoEdicion(Edicion edicion) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle("Editar edición de " + edicion.getAnio());
+
+        TextField nombre = new TextField("Nombre");
+        nombre.setValue(edicion.getNombre());
+        nombre.setRequiredIndicatorVisible(true);
+
+        ComboBox<EstadoEdicion> estado = new ComboBox<>("Estado", EstadoEdicion.values());
+        estado.setItemLabelGenerator(EstadoEdicion::getEtiqueta);
+        estado.setValue(edicion.getEstado());
+        estado.setRequiredIndicatorVisible(true);
+
+        DatePicker inicio = new DatePicker("Inicio inscripción", edicion.getFechaInicioInscripcion());
+        DatePicker fin = new DatePicker("Fin inscripción", edicion.getFechaFinInscripcion());
+
+        Button guardar = new Button("Guardar", e -> {
+            if (nombre.getValue().isBlank() || estado.getValue() == null) {
+                Notification.show("Nombre y estado son obligatorios").addThemeVariants(NotificationVariant.LUMO_ERROR);
+                return;
+            }
+            try {
+                edicionService.actualizarEdicion(edicion.getId(), edicion.getVersion(), nombre.getValue().trim(),
+                        estado.getValue(), inicio.getValue(), fin.getValue());
+                dialog.close();
+                refrescarEdiciones();
+                Notification.show("Edición actualizada").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (OptimisticLockingFailureException ex) {
+                dialog.close();
+                refrescarEdiciones();
+                Notification.show("Otro usuario ha modificado la edición. Revisa los datos e inténtalo de nuevo.")
+                        .addThemeVariants(NotificationVariant.LUMO_ERROR);
+            } catch (IllegalStateException ex) {
+                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            }
+        });
+        guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+
+        dialog.add(new VerticalLayout(nombre, estado, inicio, fin));
+        dialog.getFooter().add(new Button("Cancelar", e -> dialog.close()), guardar);
+        dialog.open();
     }
 
     private FlexLayout crearPanelFases() {
@@ -140,10 +194,14 @@ public class EdicionesView extends VerticalLayout {
                 return;
             }
             Fase nueva = new Fase(nombreFase.getValue(), orden.getValue(), filtroCategoria.getValue(), conCriba.getValue());
-            edicionService.agregarFase(edicionSeleccionada.getId(), nueva);
-            nombreFase.clear();
-            refrescarFases();
-            Notification.show("Fase añadida correctamente").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            try {
+                edicionService.agregarFase(edicionSeleccionada.getId(), nueva);
+                nombreFase.clear();
+                refrescarFases();
+                Notification.show("Fase añadida correctamente").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
+            } catch (IllegalStateException ex) {
+                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            }
         });
         agregar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 

@@ -18,10 +18,12 @@ import com.vaadin.flow.component.timepicker.TimePicker;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import es.uca.iw.domain.Agrupacion;
+import es.uca.iw.domain.Categoria;
 import es.uca.iw.domain.Edicion;
+import es.uca.iw.domain.Fase;
 import es.uca.iw.domain.Sesion;
-import es.uca.iw.service.AgrupacionService;
 import es.uca.iw.service.EdicionService;
+import es.uca.iw.service.FaseService;
 import es.uca.iw.service.SesionService;
 import jakarta.annotation.security.RolesAllowed;
 
@@ -37,17 +39,17 @@ public class SesionesView extends VerticalLayout {
 
     private final SesionService sesionService;
     private final EdicionService edicionService;
-    private final AgrupacionService agrupacionService;
+    private final FaseService faseService;
 
     private final ComboBox<Edicion> selectorEdicion = new ComboBox<>("Edición");
     private final Grid<Sesion> grid = new Grid<>(Sesion.class, false);
 
     public SesionesView(SesionService sesionService,
                         EdicionService edicionService,
-                        AgrupacionService agrupacionService) {
+                        FaseService faseService) {
         this.sesionService = sesionService;
         this.edicionService = edicionService;
-        this.agrupacionService = agrupacionService;
+        this.faseService = faseService;
         setSizeFull();
 
         add(new H2("Planificación de Sesiones (Secretaría)"));
@@ -86,7 +88,8 @@ public class SesionesView extends VerticalLayout {
         grid.addColumn(Sesion::getNombre).setHeader("Sesión").setAutoWidth(true);
         grid.addColumn(s -> s.getFecha().toString()).setHeader("Fecha").setAutoWidth(true);
         grid.addColumn(s -> s.getHora().toString()).setHeader("Hora").setAutoWidth(true);
-        grid.addColumn(s -> s.getFase() != null ? s.getFase().getNombre() : "Sin fase").setHeader("Fase").setAutoWidth(true);
+        grid.addColumn(s -> s.getFase() != null
+                ? s.getFase().getNombre() + " (" + s.getFase().getCategoria().getEtiqueta() + ")" : "Sin fase").setHeader("Fase").setAutoWidth(true);
         grid.addColumn(s -> s.getAgrupaciones().size() + " agrupaciones").setHeader("Actuaciones").setAutoWidth(true);
 
         grid.addComponentColumn(sesion -> {
@@ -119,10 +122,24 @@ public class SesionesView extends VerticalLayout {
         Dialog dialog = new Dialog();
         dialog.setHeaderTitle("Nueva sesión");
 
-        TextField nombre = new TextField("Nombre (ej. Preliminares - Sesión 1)");
+        TextField nombre = new TextField("Nombre (ej. Clasificatorias - Sesión 1)");
         nombre.setRequiredIndicatorVisible(true);
         nombre.setErrorMessage("El nombre es obligatorio");
         nombre.setWidthFull();
+
+        Edicion edicion = selectorEdicion.getValue();
+        ComboBox<Fase> fase = new ComboBox<>("Fase");
+        fase.setItemLabelGenerator(Fase::getNombre);
+        fase.setRequiredIndicatorVisible(true);
+
+        ComboBox<Categoria> categoria = new ComboBox<>("Categoría", Categoria.values());
+        categoria.setItemLabelGenerator(Categoria::getEtiqueta);
+        categoria.setRequiredIndicatorVisible(true);
+        categoria.addValueChangeListener(e -> {
+            fase.clear();
+            fase.setItems(e.getValue() == null ? List.of() : edicionService.listarFases(edicion, e.getValue()));
+        });
+        categoria.setValue(Categoria.ADULTOS);
 
         DatePicker fecha = new DatePicker("Fecha", LocalDate.now());
         fecha.setRequiredIndicatorVisible(true);
@@ -134,7 +151,7 @@ public class SesionesView extends VerticalLayout {
         Button guardar = new Button("Guardar", e -> {
             try {
                 sesionService.crearSesion(nombre.getValue(), fecha.getValue(), hora.getValue(),
-                        selectorEdicion.getValue(), null);
+                        edicion, fase.getValue());
                 refrescarGrid();
                 dialog.close();
                 Notification.show("Sesión creada correctamente").addThemeVariants(NotificationVariant.LUMO_SUCCESS);
@@ -144,7 +161,7 @@ public class SesionesView extends VerticalLayout {
         });
         guardar.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 
-        dialog.add(new VerticalLayout(nombre, fecha, hora));
+        dialog.add(new VerticalLayout(nombre, categoria, fase, fecha, hora));
         dialog.getFooter().add(new Button("Cancelar", e -> dialog.close()), guardar);
         dialog.open();
     }
@@ -175,18 +192,23 @@ public class SesionesView extends VerticalLayout {
 
         refrescarGridAgrupaciones(gridAg, sesion);
 
-        ComboBox<Agrupacion> selectorAg = new ComboBox<>("Añadir agrupación admitida");
-        selectorAg.setItems(agrupacionService.listarAdmitidasPorEdicion(sesion.getEdicion()));
+        ComboBox<Agrupacion> selectorAg = new ComboBox<>("Añadir agrupación participante en la fase");
+        selectorAg.setItems(sesion.getFase() != null
+                ? faseService.listarParticipantes(sesion.getFase()) : List.of());
         selectorAg.setItemLabelGenerator(a -> a.getNombre() + " (" + a.getModalidad().getEtiqueta() + ")");
         selectorAg.setPlaceholder("Selecciona agrupación");
         selectorAg.setWidthFull();
 
         Button btnAnadir = new Button("Añadir", VaadinIcon.PLUS.create(), e -> {
             if (selectorAg.getValue() == null) return;
-            Sesion actualizada = sesionService.asignarAgrupacion(sesion.getId(), selectorAg.getValue().getId());
-            sesion.setAgrupaciones(actualizada.getAgrupaciones());
-            refrescarGridAgrupaciones(gridAg, sesion);
-            refrescarGrid();
+            try {
+                Sesion actualizada = sesionService.asignarAgrupacion(sesion.getId(), selectorAg.getValue().getId());
+                sesion.setAgrupaciones(actualizada.getAgrupaciones());
+                refrescarGridAgrupaciones(gridAg, sesion);
+                refrescarGrid();
+            } catch (IllegalStateException ex) {
+                Notification.show(ex.getMessage()).addThemeVariants(NotificationVariant.LUMO_ERROR);
+            }
         });
         btnAnadir.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
 

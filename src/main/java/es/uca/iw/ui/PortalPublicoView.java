@@ -16,6 +16,7 @@ import com.vaadin.flow.router.RouteAlias;
 import com.vaadin.flow.server.auth.AnonymousAllowed;
 import es.uca.iw.domain.*;
 import es.uca.iw.service.AgrupacionService;
+import es.uca.iw.service.AgrupacionService.ComponentePublico;
 import es.uca.iw.service.EdicionService;
 
 import java.util.List;
@@ -94,15 +95,15 @@ public class PortalPublicoView extends VerticalLayout {
         dialog.setWidth("650px");
         dialog.setHeaderTitle(agrupacion.getNombre() + " · " + agrupacion.getModalidad().getEtiqueta());
 
-        Grid<Participante> gridPart = new Grid<>(Participante.class, false);
+        Grid<ComponentePublico> gridPart = new Grid<>(ComponentePublico.class, false);
         gridPart.setAriaLabel("Componentes de " + agrupacion.getNombre());
         gridPart.setEmptyStateText("No hay componentes registrados públicamente.");
-        gridPart.addColumn(Participante::getNombre).setHeader("Nombre").setAutoWidth(true);
-        gridPart.addColumn(Participante::getApellidos).setHeader("Apellidos").setAutoWidth(true);
-        gridPart.addColumn(p -> p.getRol().getEtiqueta()).setHeader("Rol").setAutoWidth(true);
+        gridPart.addColumn(ComponentePublico::nombre).setHeader("Nombre").setAutoWidth(true);
+        gridPart.addColumn(ComponentePublico::apellidos).setHeader("Apellidos").setAutoWidth(true);
+        gridPart.addColumn(p -> p.rol().getEtiqueta()).setHeader("Rol").setAutoWidth(true);
         // Sin columnas de DNI ni email por privacidad en el portal público
 
-        gridPart.setItems(agrupacionService.listarParticipantes(agrupacion));
+        gridPart.setItems(agrupacionService.listarComponentesPublicos(agrupacion.getId()));
 
         String infoPena = agrupacion.getPena() != null
                 ? "Peña: " + agrupacion.getPena().getNombre() + " (" + agrupacion.getPena().getLocalidad() + ")"

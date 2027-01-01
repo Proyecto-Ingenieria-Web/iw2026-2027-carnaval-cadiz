@@ -260,6 +260,7 @@ La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisit
 | Eficiencia | Asociaciones `LAZY` y carga explícita con `@EntityGraph` | `repository` | Pendiente de medir |
 | Eficiencia | Búsqueda paginada en la base de datos | `ArchivoService` | `ArchivoServiceIT` comprueba las páginas; falta medir tiempos |
 | Mantenibilidad | Reglas de arquitectura ejecutables | `ArchitectureTest` | Falla la compilación si se incumplen |
+| Fiabilidad | Migraciones versionadas y validación del esquema | Flyway, `db/migration` | `EsquemaMySqlIT` |
 | Mantenibilidad | Integración continua | `build-and-test.yml` | Se ejecuta en cada Pull Request |
 | Usabilidad | Etiquetas `aria-label`, ayudas, estados vacíos y regiones vivas | `ui` | Revisión manual |
 
@@ -278,6 +279,7 @@ La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisit
 | Enlaces externos para audio y vídeo | Subir ficheros | Evita almacenar contenido pesado y con derechos de autor. |
 | Desactivar cuentas | Borrarlas | Se conservan las inscripciones y puntuaciones asociadas. |
 | `Clock` inyectado | `LocalDate.now()` directo | Los plazos usan la hora de Madrid aunque el servidor esté en UTC, y se pueden probar con una fecha fija. |
+| Migraciones con Flyway en producción | `ddl-auto=update` | Cada cambio del esquema queda revisado y es repetible; Hibernate no altera tablas por su cuenta. |
 | Tema Lumo | Tema Aura | Las vistas usan las utilidades y variables de Lumo. |
 
 ## 8. Estructura del repositorio
@@ -286,7 +288,7 @@ La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisit
 .github/             Integración continua, releases y plantillas de issues
 docs/                Documentación del proyecto
 src/main/java/       Código de la aplicación (es.uca.iw)
-src/main/resources/  Configuración común y de producción
+src/main/resources/  Configuración y migraciones de la base de datos
 src/test/java/       Pruebas unitarias (*Test) y de integración (*IT)
 Dockerfile           Imagen de contenedor, alternativa al JAR
 pom.xml              Dependencias y construcción

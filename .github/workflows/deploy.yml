@@ -1,0 +1,75 @@
+name: Deploy
+
+# Despliega en AWS Elastic Beanstalk el JAR de una release ya publicada.
+# Requiere los secrets AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY y AWS_SESSION_TOKEN (caducan con cada
+# sesión del Learner Lab) y las variables EB_APPLICATION y EB_ENVIRONMENT. Véase docs/despliegue.md.
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: Release que se despliega (por ejemplo, v0.9.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: despliegue
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Elastic Beanstalk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ETIQUETA: ${{ inputs.etiqueta }}
+      APLICACION: ${{ vars.EB_APPLICATION }}
+      ENTORNO: ${{ vars.EB_ENVIRONMENT }}
+    steps:
+      - name: Check configuration
+        run: |
+          [[ "$ETIQUETA" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::La etiqueta debe ser vX.Y.Z"; exit 1; }
+          [[ -n "$APLICACION" && -n "$ENTORNO" ]] || { echo "::error::Faltan EB_APPLICATION o EB_ENVIRONMENT"; exit 1; }
+
+      - name: Download release JAR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$ETIQUETA" --repo "$GITHUB_REPOSITORY" --pattern '*.jar' --output app.jar
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: us-east-1
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+
+      - name: Register application version
+        run: |
+          existente=$(aws elasticbeanstalk describe-application-versions --application-name "$APLICACION" \
+            --version-labels "$ETIQUETA" --query 'length(ApplicationVersions)' --output text)
+          if [[ "$existente" == "0" ]]; then
+            bucket=$(aws elasticbeanstalk create-storage-location --query S3Bucket --output text)
+            aws s3 cp app.jar "s3://$bucket/$APLICACION/$ETIQUETA.jar"
+            aws elasticbeanstalk create-application-version --application-name "$APLICACION" \
+              --version-label "$ETIQUETA" --source-bundle "S3Bucket=$bucket,S3Key=$APLICACION/$ETIQUETA.jar"
+          fi
+
+      - name: Update environment
+        run: |
+          aws elasticbeanstalk update-environment --application-name "$APLICACION" \
+            --environment-name "$ENTORNO" --version-label "$ETIQUETA"
+          aws elasticbeanstalk wait environment-updated --application-name "$APLICACION" --environment-names "$ENTORNO"
+
+      # Si el arranque falla, Elastic Beanstalk puede volver a la versión anterior: se comprueban versión y estado
+      - name: Verify deployment
+        run: |
+          read -r version url < <(aws elasticbeanstalk describe-environments --application-name "$APLICACION" \
+            --environment-names "$ENTORNO" --no-include-deleted \
+            --query 'Environments[0].[VersionLabel,CNAME]' --output text)
+          [[ "$version" == "$ETIQUETA" ]] || { echo "::error::El entorno sigue en la versión $version"; exit 1; }
+          curl --fail --silent --show-error --retry 20 --retry-delay 6 --retry-all-errors \
+            "http://$url/actuator/health"
+          echo "Desplegada $ETIQUETA en http://$url" >> "$GITHUB_STEP_SUMMARY"

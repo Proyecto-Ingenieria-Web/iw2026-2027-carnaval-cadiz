@@ -24,9 +24,9 @@ El proyecto se estructura en iteraciones (*sprints*) de **2 semanas**, culminand
 | Hito / Iteración | Estado | Objetivo principal | Entregables asociados |
 | :--- | :--- | :--- | :--- |
 | **Hito 0: Inicio** | Completado | Configuración de la forja en GitHub, preparación de entornos locales (Java 21, Maven) y aprobación del plan de proyecto. | **E3.1** (`docs/plan-proyecto.md`), `AGENTS.md`, `README.md`. |
-| **Hito 1: Sprint 1** | Completado | Elicitación de requisitos con el cliente, modelado del dominio base, persistencia inicial y gestión de ediciones, fases y agrupaciones (Back-office). | **E3.2** (`docs/requisitos.md`), Release `v0.1.0`. |
-| **Hito 2: Sprint 2** | Completado | Inscripciones, revisión, sorteo, programación de sesiones, evaluación del jurado (RN-09), vistas públicas (Front-office) y mejoras de accesibilidad UI/UX. | **E3.3** (`docs/diseno.md`), **E3.4** (`docs/pruebas.md`), Release `v0.2.0`. |
-| **Hito 3: Sprint 3** | En curso | Pipelines de CI/CD (`build-and-test.yml`, `release.yml`), documentación final en `docs/`, retirada de credenciales del repositorio y despliegue en AWS. | **E3.5** (`docs/despliegue.md`), Release `v1.0.0`. |
+| **Hito 1: Sprint 1** | Completado | Elicitación de requisitos con el cliente, modelado del dominio base, persistencia inicial y gestión de ediciones, fases y agrupaciones (Back-office). | **E3.2** (`docs/requisitos.md`), Release `v0.1.0` (no publicada). |
+| **Hito 2: Sprint 2** | Completado | Inscripciones, revisión, sorteo, programación de sesiones, evaluación del jurado (RN-09), vistas públicas (Front-office) y mejoras de accesibilidad UI/UX. | **E3.3** (`docs/diseno.md`), **E3.4** (`docs/pruebas.md`), Release `v0.2.0` (no publicada). |
+| **Hito 3: Sprint 3** | En curso | Pipelines de CI/CD (`build-and-test.yml`, `release.yml`), documentación final en `docs/`, retirada de credenciales del repositorio y despliegue en AWS. | **E3.5** (`docs/despliegue.md`), Release `v0.9.0` (prueba del flujo de entrega) y Release `v1.0.0`. |
 | **Hito final: Cierre** | Pendiente | Carga completa de datos de prueba en producción, revisión integral de documentación y defensa pública. | **E1** (JAR ejecutable en Release `v1.0.0`), **E2** (Código fuente), **E3** (Documentación completa). |
 
 ---
@@ -71,5 +71,6 @@ De acuerdo con la política de la asignatura, el equipo utiliza herramientas de 
 - **Herramientas declaradas:**
   - **GitHub Copilot** (integrado en IntelliJ IDEA): autocompletado de código, generación de borradores de pruebas unitarias y sugerencias de refactorización.
   - **Gemini**: apoyo en la estructuración de documentación Markdown, revisión de vistas de accesibilidad en Vaadin y contraste de alternativas de diseño.
-- **Convenciones para agentes:** Se mantiene actualizado el fichero `AGENTS.md` en la raíz del repositorio con las reglas del stack (Java 21, Spring Boot 3.x, Vaadin 24) y restricciones de seguridad.
+  - **Claude** (Claude Code en Visual Studio Code): revisión del repositorio frente a los requisitos acordados con el cliente; implementación de código y pruebas (correcciones de permisos, inscripciones y cierre de fases, y gestión de usuarios), y redacción de `diseno.md`, `pruebas.md` y `despliegue.md`. El equipo fijó el alcance y probó las funcionalidades en el navegador antes de integrarlas.
+- **Convenciones para agentes:** Se mantiene actualizado el fichero `AGENTS.md` en la raíz del repositorio con las reglas del stack (Java 21, Spring Boot 4, Vaadin 25) y restricciones de seguridad.
 - **Supervisión y autoría:** Ningún requisito se extrae de una IA; todos proceden de las reuniones con el cliente. Todo código o texto sugerido por IA es revisado, probado y comprendido por el autor del *commit*, quien asume la plena responsabilidad sobre lo integrado.

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Crea los usuarios iniciales y, si {@code coac.demo.activo} es verdadero, los datos de demostración.
+ * Crea el administrador inicial y, si {@code coac.demo.activo} es verdadero, el resto de usuarios y datos de demostración.
  * La clave inicial nunca está en el repositorio: se toma de la variable de entorno COAC_CLAVE_INICIAL.
  */
 @Configuration
@@ -91,8 +91,9 @@ public class DataInitializer {
             clave = UUID.randomUUID().toString();
             LOG.warn("COAC_CLAVE_INICIAL no está definida. Clave temporal de los usuarios iniciales: {}", clave);
         }
-        usuarioRepository.save(new Usuario("secretaria", encoder.encode(clave), "Secretaría COAC", RolUsuario.SECRETARIA));
+        usuarioRepository.save(new Usuario("admin", encoder.encode(clave), "Administración", RolUsuario.ADMINISTRADOR));
         if (demoActiva) {
+            usuarioRepository.save(new Usuario("secretaria", encoder.encode(clave), "Secretaría COAC", RolUsuario.SECRETARIA));
             usuarioRepository.save(new Usuario("rep", encoder.encode(clave), "Representante Legal", RolUsuario.REPRESENTANTE));
             usuarioRepository.save(new Usuario("jurado", encoder.encode(clave), "Miembro del Jurado", RolUsuario.JURADO));
         }

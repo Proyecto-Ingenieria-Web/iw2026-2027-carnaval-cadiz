@@ -20,14 +20,14 @@ flowchart TB
 
     coac["<b>Plataforma COAC</b><br/>Gestión del concurso y consulta pública"]
 
-    publico -->|"Consulta agrupaciones, calendario y clasificación"| coac
+    publico -->|"Consulta el concurso y el archivo histórico"| coac
     representante -->|"Presenta inscripciones"| coac
     jurado -->|"Registra puntuaciones"| coac
-    secretaria -->|"Organiza ediciones, sesiones y fases"| coac
+    secretaria -->|"Organiza el concurso y cataloga el archivo"| coac
     admin -->|"Crea usuarios y asigna roles"| coac
 ```
 
-El sistema no depende de ningún servicio externo.
+El sistema no depende de ningún servicio externo. El archivo histórico contiene enlaces a otros sitios, pero la aplicación no los consulta.
 
 ### 1.2. Nivel 2: contenedores
 
@@ -77,8 +77,8 @@ Dos reglas se comprueban automáticamente con ArchUnit en `ArchitectureTest`: la
 
 | Paquete | Responsabilidad | Clases principales |
 | :--- | :--- | :--- |
-| `ui` | Mostrar datos, recoger la entrada y avisar de los errores. No contiene reglas de negocio. | `PortalPublicoView`, `AgrupacionesView`, `JuradoView`, `ClasificacionView`, `UsuariosView` |
-| `service` | Casos de uso, control de propiedad de los datos y transacciones. | `AgrupacionService`, `FaseService`, `PuntuacionService`, `SesionService`, `SorteoService`, `EdicionService`, `UsuarioService` |
+| `ui` | Mostrar datos, recoger la entrada y avisar de los errores. No contiene reglas de negocio. | `PortalPublicoView`, `AgrupacionesView`, `JuradoView`, `ClasificacionView`, `ArchivoHistoricoView`, `UsuariosView` |
+| `service` | Casos de uso, control de propiedad de los datos y transacciones. | `AgrupacionService`, `FaseService`, `PuntuacionService`, `SesionService`, `SorteoService`, `EdicionService`, `ArchivoService`, `UsuarioService` |
 | `domain` | Entidades y reglas que dependen solo de sus datos. | `Agrupacion.cumpleLimitesModalidad()`, `Edicion.esEditablePorRepresentantes()`, `Fase.cerrar()` |
 | `repository` | Consultas, con las asociaciones necesarias ya cargadas. | Una interfaz por entidad |
 | `security` | Autenticación, protección de rutas y cierre de sesiones revocadas. | `SecurityConfig`, `UserDetailsServiceImpl`, `FiltroCuentaVigente` |
@@ -94,6 +94,7 @@ erDiagram
     PENA |o--o{ AGRUPACION : "agrupa"
     USUARIO |o--o{ AGRUPACION : "representa"
     AGRUPACION ||--o{ PARTICIPANTE : "se compone de"
+    AGRUPACION ||--o{ MATERIAL_HISTORICO : "repertorio"
     FASE |o--o{ SESION : "tiene"
     SESION }o--o{ AGRUPACION : "actúan"
     FASE }o--o{ AGRUPACION : "clasificadas"
@@ -121,6 +122,14 @@ erDiagram
         enum modalidad
         enum estado
         int ordenActuacion
+        enum premio
+        boolean historica
+    }
+    MATERIAL_HISTORICO {
+        enum tipo
+        string titulo
+        string texto
+        string enlace
     }
     PARTICIPANTE {
         string nombre "público"
@@ -213,18 +222,25 @@ Todo ocurre en una transacción: si algo falla, no se cierra la fase ni se publi
 | Sin criba (por ejemplo, un primer pase) | Todas | Nada |
 | Última | Ninguna | Todas las notas de la categoría |
 
+### 4.3. Archivo histórico
+
+No hay una copia de los datos: al pasar una edición a `FINALIZADA`, sus agrupaciones admitidas aparecen en el archivo (RN-10). Secretaría completa después los premios y el repertorio. Para las ediciones anteriores a la plataforma, crea la edición como finalizada y añade sus agrupaciones, que quedan marcadas con `historica`.
+
+La búsqueda combina filtros opcionales con una `Specification` (`FiltroArchivo`) y se pagina en la base de datos, de modo que solo se leen las filas visibles.
+
 ## 5. Seguridad
 
 La protección se aplica en tres niveles:
 
 1. **Ruta:** cada vista declara quién entra con `@AnonymousAllowed`, `@PermitAll` o `@RolesAllowed`.
-2. **Servicio:** `AgrupacionService` comprueba que la agrupación sea del representante que la pide. Una ajena se trata como inexistente, para no revelar que existe. `UsuarioService` exige el rol Administrador.
+2. **Servicio:** `AgrupacionService` comprueba que la agrupación sea del representante que la pide. Una ajena se trata como inexistente, para no revelar que existe. `UsuarioService` exige el rol Administrador y la catalogación de `ArchivoService`, el de Secretaría.
 3. **Sesión:** `FiltroCuentaVigente` comprueba en cada petición que la cuenta siga activa y con el mismo rol; si no, cierra la sesión.
 
 Además:
 
 - Las contraseñas se guardan cifradas con BCrypt.
 - La ficha pública usa `ComponentePublico`, un registro que solo contiene nombre, apellidos y rol (RN-05).
+- Los enlaces del archivo solo admiten `http` y `https`, para impedir que uno ejecute código en el navegador; las letras se muestran como texto, nunca como HTML.
 - Ninguna credencial está en el repositorio: se leen de variables de entorno (véase [despliegue.md](despliegue.md)).
 
 La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisitos.md).
@@ -238,9 +254,11 @@ La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisit
 | Seguridad | Revocación de sesiones | `FiltroCuentaVigente` | `FiltroCuentaVigenteTest` |
 | Seguridad | Métricas internas solo para el Administrador | `SecurityConfig` | `AccesoActuatorIT` |
 | Seguridad | Gestión de cuentas solo por el Administrador | `UsuarioService` | `UsuarioServiceIT` |
+| Seguridad | Validación de los enlaces externos | `MaterialHistorico` | `ArchivoServiceIT` |
 | Fiabilidad | Transacciones en los servicios | `@Transactional` | `PuntuacionServiceIT` prueba el cierre de fase completo |
 | Fiabilidad | Bloqueo optimista con `@Version` | Entidades principales | Pendiente de una prueba específica |
 | Eficiencia | Asociaciones `LAZY` y carga explícita con `@EntityGraph` | `repository` | Pendiente de medir |
+| Eficiencia | Búsqueda paginada en la base de datos | `ArchivoService` | `ArchivoServiceIT` comprueba las páginas; falta medir tiempos |
 | Mantenibilidad | Reglas de arquitectura ejecutables | `ArchitectureTest` | Falla la compilación si se incumplen |
 | Mantenibilidad | Integración continua | `build-and-test.yml` | Se ejecuta en cada Pull Request |
 | Usabilidad | Etiquetas `aria-label`, ayudas, estados vacíos y regiones vivas | `ui` | Revisión manual |
@@ -256,6 +274,8 @@ La matriz de permisos por rol está en el apartado 2 de [requisitos.md](requisit
 | Fases configurables por edición | Fases fijas en el código | El formato ha cambiado con los años, según confirmó el cliente (RN-02). |
 | Secretaría elige las clasificadas | Corte automático por puntuación | Permite resolver los empates según la decisión del jurado. |
 | Peña fuera de la inscripción | Campo del formulario | El cliente indicó que es un dato opcional que no se formaliza en la inscripción (RN-04). |
+| Archivo sobre las mismas entidades | Tablas históricas separadas | Evita duplicar datos y el traspaso al cerrar una edición. |
+| Enlaces externos para audio y vídeo | Subir ficheros | Evita almacenar contenido pesado y con derechos de autor. |
 | Desactivar cuentas | Borrarlas | Se conservan las inscripciones y puntuaciones asociadas. |
 | `Clock` inyectado | `LocalDate.now()` directo | Los plazos usan la hora de Madrid aunque el servidor esté en UTC, y se pueden probar con una fecha fija. |
 | Tema Lumo | Tema Aura | Las vistas usan las utilidades y variables de Lumo. |

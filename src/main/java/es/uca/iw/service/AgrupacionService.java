@@ -275,7 +275,7 @@ public class AgrupacionService {
     }
 
     private void comprobarLimitesSiAdmitida(Agrupacion agrupacion) {
-        if (agrupacion.getEstado() == EstadoInscripcion.ADMITIDA) {
+        if (agrupacion.getEstado() == EstadoInscripcion.ADMITIDA && !agrupacion.isHistorica()) {
             comprobarLimites(agrupacion);
         }
     }

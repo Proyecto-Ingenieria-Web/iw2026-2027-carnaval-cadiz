@@ -1,7 +1,7 @@
 # Especificación de Requisitos del Sistema (SRS) — Plataforma COAC (E3.2)
 
 ## 1. Propósito y Alcance
-El sistema tiene como objetivo gestionar de forma integral el Concurso Oficial de Agrupaciones Carnavalescas (COAC) de Cádiz, cubriendo tanto la gestión administrativa y operativa de las ediciones activas (inscripciones, fases, sorteos, actuaciones y puntuaciones) como la consulta pública del concurso y, como ampliación opcional, del archivo histórico de agrupaciones, letras y contenido multimedia.
+El sistema tiene como objetivo gestionar de forma integral el Concurso Oficial de Agrupaciones Carnavalescas (COAC) de Cádiz, cubriendo tanto la gestión administrativa y operativa de las ediciones activas (inscripciones, fases, sorteos, actuaciones y puntuaciones) como la consulta pública del concurso y del archivo histórico de agrupaciones, letras y contenido multimedia.
 
 ---
 
@@ -12,6 +12,7 @@ Se definen los perfiles de usuario con control de acceso basado en roles (RBAC):
    - Consultar el **Portal Público** (`/` y `/portal`), ediciones, calendario de sesiones (`/calendario`) y orden de actuación.
    - Consultar fichas públicas de agrupaciones admitidas (mostrando exclusivamente nombre, apellidos y rol de autores y componentes).
    - Consultar la clasificación oficial publicada (`/clasificacion`).
+   - Buscar en el archivo histórico (`/archivo`) y abrir la ficha de cada agrupación (`/archivo/ficha/{id}`).
 2. **Representante de Agrupación (`REPRESENTANTE`):**
    - Crear y editar el borrador de inscripción de **sus propias** agrupaciones antes del cierre del plazo de inscripción (`/agrupaciones`).
    - Gestionar el listado de componentes y autores de su agrupación (cumpliendo los límites de integrantes).
@@ -24,6 +25,7 @@ Se definen los perfiles de usuario con control de acceso basado en roles (RBAC):
    - Cerrar cada fase en `/clasificacion`, eligiendo las agrupaciones clasificadas (también en caso de empate).
    - Gestionar cualquier inscripción y corregir sus datos tras el cierre del plazo; cada corrección queda registrada en el log.
    - Dar de alta peñas y asociarlas a las agrupaciones.
+   - Catalogar el archivo histórico (`/catalogacion`): agrupaciones antiguas, premios, autores y repertorio.
    - No puntúa: el panel del jurado es exclusivo del rol `JURADO`.
 4. **Administrador (`ADMINISTRADOR`):**
    - Crear cuentas, cambiar su nombre y rol, activarlas o desactivarlas y restablecer contraseñas (`/usuarios`).
@@ -46,6 +48,7 @@ Cualquier usuario autenticado puede cambiar su propia contraseña (`/mi-clave`).
 - **RN-07. Compatibilidad de Participación:** El sistema no bloquea la inscripción de una misma persona en varias agrupaciones de la misma modalidad o categoría.
 - **RN-08. Sorteo del Orden de Actuación:** El sistema implementa un generador automático de sorteo aleatorio por edición, categoría y modalidad para asignar el orden de actuación, permitiendo a Secretaría realizar ajustes manuales de posición.
 - **RN-09. Visibilidad Progresiva de Puntuaciones:** Las puntuaciones introducidas por el jurado permanecen ocultas durante el transcurso de cada fase. Al cerrarla dejan de ser modificables y se publican únicamente las de las agrupaciones eliminadas; las de las clasificadas siguen ocultas hasta que son eliminadas o se cierra la última fase.
+- **RN-10. Archivo Histórico:** Forman el archivo las agrupaciones admitidas de las ediciones finalizadas. Su consulta es pública, con los límites de RN-05, y solo Secretaría lo cataloga. Las letras se guardan como texto; el audio, el vídeo y otros contenidos se enlazan a sitios externos (`http` o `https`) y no se suben ficheros. A las agrupaciones incorporadas directamente al archivo no se les exigen los límites de RN-06, porque sus datos pueden estar incompletos.
 
 ---
 
@@ -74,9 +77,9 @@ Cualquier usuario autenticado puede cambiar su propia contraseña (`/mi-clave`).
 - **RF-14:** Gestión de cuentas por el Administrador: alta, modificación de nombre y rol, activación, desactivación y restablecimiento de contraseña. Las cuentas no se borran, para conservar las inscripciones y puntuaciones asociadas. *(Implementado)*
 - **RF-15:** Cambio de la propia contraseña, indicando la actual. *(Implementado)*
 
-### Módulo 6: Archivo Histórico (Opcional / Trabajo futuro)
-- **RF-12:** Buscador público del archivo histórico filtrable por edición, categoría, modalidad, agrupación, peña o autor. *(Opcional)*
-- **RF-13:** Catalogación de material histórico, letras y enlaces externos multimedia. *(Opcional)*
+### Módulo 6: Archivo Histórico
+- **RF-12:** Buscador público del archivo histórico filtrable por edición, categoría, modalidad, agrupación, peña o autor, y también por premio (RN-10). *(Implementado)*
+- **RF-13:** Catalogación por Secretaría de agrupaciones de ediciones pasadas, premios, autorías, letras y enlaces externos multimedia (RN-10). *(Implementado)*
 
 ---
 
